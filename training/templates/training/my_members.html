@@ -6,7 +6,7 @@
   {% if assignments %}
     <table class="table align-middle">
       <thead>
-        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Assigned</th></tr>
+        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Assigned</th><th></th></tr>
       </thead>
       <tbody>
         {% for assignment in assignments %}
@@ -15,6 +15,7 @@
             <td>{{ assignment.member.email }}</td>
             <td>{{ assignment.member.phone|default:"-" }}</td>
             <td>{{ assignment.assigned_at|date:"M j, Y" }}</td>
+            <td class="text-end"><a href="{% url 'member_workout_plans' assignment.member.pk %}">Workout plan</a></td>
           </tr>
         {% endfor %}
       </tbody>

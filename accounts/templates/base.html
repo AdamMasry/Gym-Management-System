@@ -24,6 +24,7 @@
       {% endif %}
       {% if user.role == "MEMBER" %}
       <a class="btn btn-quiet" href="{% url 'my_membership' %}">My membership</a>
+      <a class="btn btn-quiet" href="{% url 'my_workout_plan' %}">My workout</a>
       {% endif %}
       {% if user.role == "TRAINER" %}
       <a class="btn btn-quiet" href="{% url 'edit_my_profile' %}">My profile</a>

@@ -12,4 +12,9 @@ urlpatterns = [
     path("classes/", views.class_schedule, name="class_schedule"),
     path("classes/new/", views.class_create, name="class_create"),
     path("classes/<int:pk>/edit/", views.class_edit, name="class_edit"),
+    path("workouts/me/", views.my_workout_plan, name="my_workout_plan"),
+    path("workouts/members/<int:member_id>/", views.member_workout_plans, name="member_workout_plans"),
+    path("workouts/members/<int:member_id>/new/", views.workout_plan_create, name="workout_plan_create"),
+    path("workouts/<int:pk>/edit/", views.workout_plan_edit, name="workout_plan_edit"),
+    path("workouts/<int:pk>/delete/", views.workout_plan_delete, name="workout_plan_delete"),
 ]

@@ -1,0 +1,17 @@
+{% for group in days %}
+  <h3 class="h6 mt-4">{{ group.day }}</h3>
+  <table class="table align-middle" style="table-layout: fixed">
+    <thead>
+      <tr><th>Exercise</th><th>Sets</th><th>Reps</th></tr>
+    </thead>
+    <tbody>
+      {% for exercise in group.exercises %}
+        <tr>
+          <td>{{ exercise.name }}</td>
+          <td>{{ exercise.sets }}</td>
+          <td>{{ exercise.reps }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endfor %}

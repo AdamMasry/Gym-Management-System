@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My workout plan{% endblock %}
+{% block content %}
+  <h1>My workout plan</h1>
+  {% if plan %}
+    <p class="page-sub">
+      {{ plan.title }} &middot; by {{ plan.trainer.get_full_name|default:plan.trainer.email|default:"your trainer" }}
+      &middot; updated {{ plan.updated_at|date:"M j, Y" }}
+    </p>
+    {% if plan.notes %}<p>{{ plan.notes|linebreaksbr }}</p>{% endif %}
+    {% include "training/plan_days.html" %}
+  {% elif user.trainer_assignment %}
+    <p class="empty-state">Your trainer hasn't written a plan for you yet.</p>
+  {% else %}
+    <p class="empty-state">You don't have a trainer yet. Once an admin assigns you one, your trainer will write your plan here.</p>
+  {% endif %}
+{% endblock %}

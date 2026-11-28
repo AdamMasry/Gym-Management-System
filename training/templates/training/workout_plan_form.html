@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}New workout plan{% else %}Edit workout plan{% endif %}{% endblock %}
+{% block content %}
+  <h1>{% if is_new %}New workout plan{% else %}Edit workout plan{% endif %}</h1>
+  <p class="page-sub">For {{ member.get_full_name|default:member.email }}. Leave extra exercise rows empty if you don't need them.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="form-narrow">
+      {% include "includes/form_fields.html" %}
+    </div>
+
+    <h2 class="h5">Exercises</h2>
+    {{ formset.management_form }}
+    {% if formset.non_form_errors %}
+      <div class="form-alert" role="alert">
+        {% for error in formset.non_form_errors %}{{ error }}{% endfor %}
+      </div>
+    {% endif %}
+    <table class="table align-middle">
+      <thead>
+        <tr><th>Exercise</th><th>Day</th><th>Sets</th><th>Reps</th><th>Remove</th></tr>
+      </thead>
+      <tbody>
+        {% for exercise_form in formset %}
+          <tr>
+            {% for field in exercise_form.visible_fields %}
+              {% if field.name != "DELETE" %}
+                <td>
+                  {{ field }}
+                  {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                </td>
+              {% endif %}
+            {% endfor %}
+            <td>
+              {% for hidden in exercise_form.hidden_fields %}{{ hidden }}{% endfor %}
+              {% if exercise_form.instance.pk %}{{ exercise_form.DELETE }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <button type="submit" class="btn btn-primary">Save plan</button>
+    <a class="btn btn-quiet ms-2" href="{% url 'member_workout_plans' member.pk %}">Cancel</a>
+  </form>
+{% endblock %}
