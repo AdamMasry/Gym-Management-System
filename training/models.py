@@ -95,3 +95,43 @@ class GymClass(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.get_day_display()}"
+
+
+class WorkoutPlan(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="workout_plans",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    trainer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="written_plans",
+        limit_choices_to={"role": User.Role.TRAINER},
+    )
+    title = models.CharField(max_length=100)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.member})"
+
+
+class PlanExercise(models.Model):
+    plan = models.ForeignKey(WorkoutPlan, on_delete=models.CASCADE, related_name="exercises")
+    name = models.CharField(max_length=100)
+    day = models.CharField(max_length=3, choices=GymClass.Day.choices)
+    sets = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    reps = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.name}: {self.sets} x {self.reps}"

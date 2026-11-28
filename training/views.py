@@ -5,8 +5,8 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import role_required
 
-from .forms import AssignTrainerForm, TrainerProfileForm, GymClassForm
-from .models import TrainerAssignment, TrainerProfile, GymClass
+from .forms import AssignTrainerForm, ExerciseFormSet, GymClassForm, TrainerProfileForm, WorkoutPlanForm
+from .models import GymClass, TrainerAssignment, TrainerProfile, WorkoutPlan
 
 
 @login_required
@@ -147,3 +147,95 @@ def class_edit(request, pk):
             "is_new": False,
         },
     )
+
+
+def exercises_by_day(plan):
+    exercises = list(plan.exercises.all())
+    days = []
+    for day_value, day_label in GymClass.Day.choices:
+        day_exercises = [exercise for exercise in exercises if exercise.day == day_value]
+        if day_exercises:
+            days.append({"day": day_label, "exercises": day_exercises})
+    return days
+
+
+def get_my_member(request, member_id):
+    # Trainers can only reach members an admin assigned to them.
+    return get_object_or_404(
+        User,
+        pk=member_id,
+        role=User.Role.MEMBER,
+        trainer_assignment__trainer=request.user,
+    )
+
+
+def get_my_plan(request, pk):
+    return get_object_or_404(
+        WorkoutPlan.objects.select_related("member"),
+        pk=pk,
+        member__trainer_assignment__trainer=request.user,
+    )
+
+
+@role_required(User.Role.MEMBER)
+def my_workout_plan(request):
+    plan = request.user.workout_plans.select_related("trainer").first()
+    days = exercises_by_day(plan) if plan else []
+    return render(request, "training/my_workout_plan.html", {"plan": plan, "days": days})
+
+
+@role_required(User.Role.TRAINER)
+def member_workout_plans(request, member_id):
+    member = get_my_member(request, member_id)
+    plans = list(member.workout_plans.all())
+    current = plans[0] if plans else None
+    return render(
+        request,
+        "training/member_workout_plans.html",
+        {
+            "member": member,
+            "current": current,
+            "days": exercises_by_day(current) if current else [],
+            "older_plans": plans[1:],
+        },
+    )
+
+
+def save_plan_form(request, plan, member):
+    form = WorkoutPlanForm(request.POST or None, instance=plan)
+    formset = ExerciseFormSet(request.POST or None, instance=plan)
+    if request.method == "POST" and form.is_valid() and formset.is_valid():
+        plan = form.save(commit=False)
+        plan.member = member
+        plan.trainer = request.user
+        plan.save()
+        formset.instance = plan
+        formset.save()
+        return None
+    return render(
+        request,
+        "training/workout_plan_form.html",
+        {"form": form, "formset": formset, "member": member, "is_new": plan.pk is None},
+    )
+
+
+@role_required(User.Role.TRAINER)
+def workout_plan_create(request, member_id):
+    member = get_my_member(request, member_id)
+    response = save_plan_form(request, WorkoutPlan(member=member), member)
+    return response or redirect("member_workout_plans", member_id=member.pk)
+
+
+@role_required(User.Role.TRAINER)
+def workout_plan_edit(request, pk):
+    plan = get_my_plan(request, pk)
+    response = save_plan_form(request, plan, plan.member)
+    return response or redirect("member_workout_plans", member_id=plan.member_id)
+
+
+@require_POST
+@role_required(User.Role.TRAINER)
+def workout_plan_delete(request, pk):
+    plan = get_my_plan(request, pk)
+    plan.delete()
+    return redirect("member_workout_plans", member_id=plan.member_id)

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Workout plan for {{ member.get_full_name|default:member.email }}{% endblock %}
+{% block content %}
+  <h1>{{ member.get_full_name|default:member.email }}</h1>
+  <p class="page-sub">Workout plans. The newest plan is the one the member sees.</p>
+  <p><a class="btn btn-primary" href="{% url 'workout_plan_create' member.pk %}">New plan</a></p>
+
+  {% if current %}
+    <h2 class="h5 mt-4">Current plan: {{ current.title }}</h2>
+    {% if current.notes %}<p>{{ current.notes|linebreaksbr }}</p>{% endif %}
+    {% include "training/plan_days.html" %}
+    <div class="d-flex gap-2">
+      <a class="btn btn-quiet" href="{% url 'workout_plan_edit' current.pk %}">Edit</a>
+      <form method="post" action="{% url 'workout_plan_delete' current.pk %}" class="m-0"
+            onsubmit="return confirm('Delete the plan {{ current.title|escapejs }}?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-quiet">Delete</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="empty-state">No plan yet. Create one so the member can see it.</p>
+  {% endif %}
+
+  {% if older_plans %}
+    <h2 class="h5 mt-5">Older plans</h2>
+    <table class="table align-middle">
+      <thead>
+        <tr><th>Title</th><th>Created</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for plan in older_plans %}
+          <tr>
+            <td>{{ plan.title }}</td>
+            <td>{{ plan.created_at|date:"M j, Y" }}</td>
+            <td class="text-end"><a href="{% url 'workout_plan_edit' plan.pk %}">Edit</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  <p class="mt-4"><a href="{% url 'my_members' %}">All my members</a></p>
+{% endblock %}

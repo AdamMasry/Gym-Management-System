@@ -1,9 +1,10 @@
 from django import forms
+from django.forms import inlineformset_factory
 
 from accounts.forms import BootstrapFormMixin
 from accounts.models import User
 
-from .models import TrainerProfile, GymClass
+from .models import GymClass, PlanExercise, TrainerProfile, WorkoutPlan
 
 
 class UserChoiceField(forms.ModelChoiceField):
@@ -69,3 +70,41 @@ class GymClassForm(BootstrapFormMixin, forms.ModelForm):
             "Maximum number of members. Must be at least 1."
         )
         self._style_fields()
+
+
+class WorkoutPlanForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = WorkoutPlan
+        fields = ["title", "notes"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["title"].help_text = "For example: Beginner strength, 3 days a week."
+        self._style_fields()
+
+
+class PlanExerciseForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = PlanExercise
+        fields = ["name", "day", "sets", "reps"]
+        widgets = {
+            "sets": forms.NumberInput(attrs={"min": 1}),
+            "reps": forms.NumberInput(attrs={"min": 1}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+        self.fields["day"].widget.attrs["class"] = "form-select"
+
+
+ExerciseFormSet = inlineformset_factory(
+    WorkoutPlan,
+    PlanExercise,
+    form=PlanExerciseForm,
+    extra=3,
+    min_num=1,
+    validate_min=True,
+    can_delete=True,
+)
