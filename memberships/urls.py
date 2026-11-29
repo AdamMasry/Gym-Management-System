@@ -8,6 +8,9 @@ urlpatterns = [
     path("plans/new/", views.plan_create, name="plan_create"),
     path("plans/<int:pk>/edit/", views.plan_edit, name="plan_edit"),
     path("plans/<int:pk>/delete/", views.plan_delete, name="plan_delete"),
+    path("promo-codes/", views.promo_code_list, name="promo_code_list"),
+    path("promo-codes/new/", views.promo_code_create, name="promo_code_create"),
+    path("promo-codes/<int:pk>/edit/", views.promo_code_edit, name="promo_code_edit"),
 
     path("membership/", views.my_membership, name="my_membership"),
     path("membership/subscribe/", views.subscribe, name="subscribe"),

@@ -1,7 +1,6 @@
-
 from django.contrib import admin
 
-from .models import Membership, MembershipPlan, Payment
+from .models import Membership, MembershipPlan, Payment, PromoCode
 
 
 @admin.register(MembershipPlan)
@@ -28,6 +27,23 @@ class MembershipAdmin(admin.ModelAdmin):
     ]
 
 
+@admin.register(PromoCode)
+class PromoCodeAdmin(admin.ModelAdmin):
+    list_display = [
+        "code",
+        "discount_type",
+        "discount_value",
+        "expiry_date",
+        "used_count",
+        "max_uses",
+        "is_active",
+    ]
+    list_filter = ["discount_type", "is_active", "expiry_date"]
+    search_fields = ["code"]
+    readonly_fields = ["used_count", "created_at"]
+    ordering = ["-created_at"]
+
+
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
     list_display = [
@@ -35,6 +51,8 @@ class PaymentAdmin(admin.ModelAdmin):
         "member",
         "plan",
         "amount",
+        "discount_amount",
+        "promo_code",
         "payment_method",
         "payment_date",
     ]
@@ -44,6 +62,7 @@ class PaymentAdmin(admin.ModelAdmin):
         "member__email",
         "member__first_name",
         "member__last_name",
+        "promo_code__code",
     ]
     readonly_fields = ["invoice_number", "payment_date"]
     ordering = ["-payment_date"]

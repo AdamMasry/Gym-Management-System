@@ -63,3 +63,11 @@ Import `User` from `accounts.models` as well.
 - After pulling changes that touch the models, run `python manage.py migrate`.
 - If migrate fails on an old local database, delete `db.sqlite3` and run it again.
 - Pages extend `base.html`. Shared styles are in `accounts/static/css/site.css`.
+
+## Promo codes
+
+Admins can manage promo codes from the admin panel at `/manage/` or directly
+at `/promo-codes/`. Each code can provide either a percentage discount or a
+fixed amount discount, with an expiry date and a maximum number of uses.
+Members can enter an optional promo code when subscribing to a membership plan.
+The final amount and discount are saved with the payment and shown on the invoice.

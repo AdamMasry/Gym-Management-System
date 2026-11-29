@@ -13,7 +13,10 @@
     <p><strong>Member:</strong> {{ payment.member }}</p>
     <p><strong>Plan:</strong> {{ payment.plan.name }}</p>
     <p><strong>Duration:</strong> {{ payment.plan.duration_days }} days</p>
-    <p><strong>Amount:</strong> {{ payment.amount }}</p>
+    <p><strong>Subtotal:</strong> {{ payment.subtotal }}</p>
+    {% if payment.promo_code %}<p><strong>Promo code:</strong> {{ payment.promo_code.code }}</p>{% endif %}
+    {% if payment.discount_amount %}<p><strong>Discount:</strong> -{{ payment.discount_amount }}</p>{% endif %}
+    <p><strong>Amount paid:</strong> {{ payment.amount }}</p>
     <p><strong>Payment Method:</strong> {{ payment.get_payment_method_display }}</p>
     <p><strong>Payment Date:</strong> {{ payment.payment_date|date:"M j, Y H:i" }}</p>
 

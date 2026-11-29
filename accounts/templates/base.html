@@ -21,6 +21,7 @@
       {% if user.role == "ADMIN" %}
       <a class="btn btn-quiet" href="{% url 'admin_panel' %}">Admin</a>
       <a class="btn btn-quiet" href="{% url 'membership_list' %}">Memberships</a>
+      <a class="btn btn-quiet" href="{% url 'promo_code_list' %}">Promo codes</a>
       {% endif %}
       {% if user.role == "MEMBER" %}
       <a class="btn btn-quiet" href="{% url 'my_membership' %}">My membership</a>

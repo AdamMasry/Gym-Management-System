@@ -2,8 +2,9 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import F, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
@@ -14,8 +15,9 @@ from .forms import (
     MembershipPlanForm,
     SubscribeForm,
     PaymentMethodForm,
+    PromoCodeForm,
 )
-from .models import Membership, MembershipPlan, Payment
+from .models import Membership, MembershipPlan, Payment, PromoCode
 
 
 @login_required
@@ -93,6 +95,52 @@ def plan_delete(request, pk):
     return redirect("plan_list")
 
 
+@role_required(User.Role.ADMIN)
+def promo_code_list(request):
+    promo_codes = PromoCode.objects.all()
+    return render(
+        request,
+        "memberships/promo_code_list.html",
+        {"promo_codes": promo_codes},
+    )
+
+
+@role_required(User.Role.ADMIN)
+def promo_code_create(request):
+    if request.method == "POST":
+        form = PromoCodeForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect("promo_code_list")
+    else:
+        form = PromoCodeForm()
+
+    return render(
+        request,
+        "memberships/promo_code_form.html",
+        {"form": form, "is_new": True},
+    )
+
+
+@role_required(User.Role.ADMIN)
+def promo_code_edit(request, pk):
+    promo_code = get_object_or_404(PromoCode, pk=pk)
+
+    if request.method == "POST":
+        form = PromoCodeForm(request.POST, instance=promo_code)
+        if form.is_valid():
+            form.save()
+            return redirect("promo_code_list")
+    else:
+        form = PromoCodeForm(instance=promo_code)
+
+    return render(
+        request,
+        "memberships/promo_code_form.html",
+        {"form": form, "is_new": False, "promo_code": promo_code},
+    )
+
+
 @role_required(User.Role.MEMBER)
 def my_membership(request):
     membership = (
@@ -122,24 +170,62 @@ def subscribe(request):
         if form.is_valid():
             plan = form.cleaned_data["plan"]
             payment_method = form.cleaned_data["payment_method"]
+            promo_code_text = form.cleaned_data["promo_code"]
+
+            promo_validation_error = False
 
             try:
                 with transaction.atomic():
-                    membership = Membership.subscribe(
-                        request.user,
-                        plan,
-                    )
+                    promo = None
+                    discount_amount = 0
 
-                    Payment.objects.create(
+                    if promo_code_text:
+                        promo_validation_error = True
+                        try:
+                            promo = PromoCode.objects.get(code=promo_code_text)
+                        except PromoCode.DoesNotExist:
+                            raise ValidationError(
+                                "This promo code is no longer available."
+                            )
+
+                        discount_amount = promo.calculate_discount(plan.price)
+
+                        # Atomically reserve one use. This prevents two
+                        # simultaneous checkouts from exceeding max_uses.
+                        updated = PromoCode.objects.filter(
+                            pk=promo.pk,
+                            is_active=True,
+                            expiry_date__gte=timezone.localdate(),
+                            used_count__lt=F("max_uses"),
+                        ).update(used_count=F("used_count") + 1)
+
+                        if updated != 1:
+                            raise ValidationError(
+                                "This promo code is no longer available."
+                            )
+
+                        promo_validation_error = False
+
+                    membership = Membership.subscribe(request.user, plan)
+
+                    payment = Payment(
                         member=request.user,
                         membership=membership,
                         plan=plan,
-                        amount=plan.price,
+                        amount=plan.price - discount_amount,
+                        discount_amount=discount_amount,
+                        promo_code=promo,
                         payment_method=payment_method,
                     )
+                    payment.full_clean()
+                    payment.save()
 
             except ValidationError as error:
-                form.add_error(None, error.messages[0])
+                message = error.messages[0]
+                if promo_validation_error:
+                    form.add_error("promo_code", message)
+                else:
+                    form.add_error(None, message)
 
             except Exception:
                 form.add_error(
@@ -184,13 +270,15 @@ def renew_membership(request):
         with transaction.atomic():
             membership.renew()
 
-            Payment.objects.create(
+            payment = Payment(
                 member=request.user,
                 membership=membership,
                 plan=membership.plan,
                 amount=membership.plan.price,
                 payment_method=form.cleaned_data["payment_method"],
             )
+            payment.full_clean()
+            payment.save()
 
     except ValidationError as error:
         return render(
@@ -264,7 +352,7 @@ def payment_history(request):
     payments = (
         Payment.objects
         .filter(member=request.user)
-        .select_related("plan", "membership")
+        .select_related("plan", "membership", "promo_code")
     )
 
     return render(
@@ -278,7 +366,7 @@ def payment_history(request):
 def invoice_detail(request, pk):
     payment = get_object_or_404(
         Payment.objects.select_related(
-            "member", "plan", "membership"
+            "member", "plan", "membership", "promo_code"
         ),
         pk=pk,
         member=request.user,

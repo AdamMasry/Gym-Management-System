@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Promo codes{% endblock %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h1>Promo codes</h1>
+      <p class="page-sub mb-0">Create and manage membership discounts.</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'promo_code_create' %}">Add promo code</a>
+  </div>
+
+  {% if promo_codes %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Discount</th>
+            <th>Expires</th>
+            <th>Uses</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for promo in promo_codes %}
+            <tr>
+              <td><strong>{{ promo.code }}</strong></td>
+              <td>
+                {% if promo.discount_type == "PERCENTAGE" %}
+                  {{ promo.discount_value }}%
+                {% else %}
+                  {{ promo.discount_value }}
+                {% endif %}
+              </td>
+              <td>{{ promo.expiry_date|date:"M j, Y" }}</td>
+              <td>{{ promo.used_count }} / {{ promo.max_uses }}</td>
+              <td>
+                {% if not promo.is_active %}
+                  Inactive
+                {% elif promo.is_expired %}
+                  Expired
+                {% elif promo.is_fully_used %}
+                  Usage limit reached
+                {% else %}
+                  Active
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a class="btn btn-quiet btn-sm" href="{% url 'promo_code_edit' promo.pk %}">Edit</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">No promo codes have been created yet.</p>
+  {% endif %}
+{% endblock %}

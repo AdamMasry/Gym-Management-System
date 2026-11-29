@@ -1,7 +1,7 @@
 
 import uuid
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -18,9 +18,11 @@ def generate_invoice_number():
 
 class MembershipPlan(models.Model):
     name = models.CharField(max_length=100, unique=True)
+
     duration_days = models.PositiveIntegerField(
         validators=[MinValueValidator(1)]
     )
+
     price = models.DecimalField(
         max_digits=8,
         decimal_places=2,
@@ -31,6 +33,7 @@ class MembershipPlan(models.Model):
             )
         ],
     )
+
     is_active = models.BooleanField(
         default=True,
         help_text="Only active plans are shown to members.",
@@ -171,6 +174,100 @@ class Membership(models.Model):
         return f"{self.member} - {self.plan.name} ({self.status_label})"
 
 
+class PromoCode(models.Model):
+    class DiscountType(models.TextChoices):
+        PERCENTAGE = "PERCENTAGE", "Percentage"
+        FIXED = "FIXED", "Fixed Amount"
+
+    code = models.CharField(max_length=40, unique=True)
+
+    discount_type = models.CharField(
+        max_length=12,
+        choices=DiscountType.choices,
+    )
+
+    discount_value = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    expiry_date = models.DateField()
+
+    max_uses = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)]
+    )
+
+    used_count = models.PositiveIntegerField(default=0)
+
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+
+        if self.discount_type == self.DiscountType.PERCENTAGE:
+            if self.discount_value > 100:
+                raise ValidationError({
+                    "discount_value": "Percentage cannot exceed 100%."
+                })
+
+        if self.max_uses and self.used_count > self.max_uses:
+            raise ValidationError({
+                "max_uses": "Maximum uses cannot be lower than current usage."
+            })
+
+    @property
+    def is_expired(self):
+        return timezone.localdate() > self.expiry_date
+
+    @property
+    def is_fully_used(self):
+        return self.used_count >= self.max_uses
+
+    def calculate_discount(self, price):
+        if not self.is_active:
+            raise ValidationError("This promo code is inactive.")
+
+        if self.is_expired:
+            raise ValidationError("This promo code has expired.")
+
+        if self.is_fully_used:
+            raise ValidationError(
+                "This promo code has reached its usage limit."
+            )
+
+        price = Decimal(str(price))
+
+        if price < 0:
+            raise ValidationError("Price cannot be negative.")
+
+        if self.discount_type == self.DiscountType.PERCENTAGE:
+            discount = (
+                price * self.discount_value / Decimal("100")
+            )
+        elif self.discount_type == self.DiscountType.FIXED:
+            discount = self.discount_value
+        else:
+            raise ValidationError("Invalid discount type.")
+
+        return min(
+            discount,
+            price,
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    def __str__(self):
+        return self.code
+
+
 class Payment(models.Model):
     class PaymentMethod(models.TextChoices):
         CASH = "CASH", "Cash"
@@ -200,7 +297,22 @@ class Payment(models.Model):
     amount = models.DecimalField(
         max_digits=8,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))],
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+
+    discount_amount = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+
+    promo_code = models.ForeignKey(
+        PromoCode,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payments",
     )
 
     payment_method = models.CharField(
@@ -220,12 +332,47 @@ class Payment(models.Model):
     class Meta:
         ordering = ["-payment_date"]
 
-    def __str__(self):
-        return f"Invoice {self.invoice_number} - {self.member}"
+    @property
+    def subtotal(self):
+        return self.amount + self.discount_amount
+
     def clean(self):
+        super().clean()
+
         if self.membership_id and self.member_id:
             if self.membership.member_id != self.member_id:
-                raise ValidationError("This membership belongs to a different member.")
+                raise ValidationError(
+                    "This membership belongs to a different member."
+                )
+
         if self.membership_id and self.plan_id:
             if self.membership.plan_id != self.plan_id:
-                raise ValidationError("The plan must be the one this membership is on.")
+                raise ValidationError(
+                    "The plan must be the one this membership is on."
+                )
+
+        if self.plan_id:
+            if self.discount_amount > self.plan.price:
+                raise ValidationError(
+                    "Discount cannot exceed the plan price."
+                )
+
+            expected_amount = self.plan.price - self.discount_amount
+
+            if self.amount != expected_amount:
+                raise ValidationError(
+                    "Payment amount does not match the discounted plan price."
+                )
+
+            if self.promo_code_id and self.discount_amount <= 0:
+                raise ValidationError(
+                    "A promo code payment must include a discount."
+                )
+
+            if not self.promo_code_id and self.discount_amount > 0:
+                raise ValidationError(
+                    "A discount requires a promo code."
+                )
+
+    def __str__(self):
+        return f"Invoice {self.invoice_number} - {self.member}"

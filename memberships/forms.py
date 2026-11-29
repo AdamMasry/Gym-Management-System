@@ -1,9 +1,10 @@
 
 from django import forms
+from django.core.exceptions import ValidationError
 
 from accounts.forms import BootstrapFormMixin
 
-from .models import Membership, MembershipPlan, Payment
+from .models import Membership, MembershipPlan, Payment, PromoCode
 
 
 class MembershipPlanForm(BootstrapFormMixin, forms.ModelForm):
@@ -33,6 +34,19 @@ class SubscribeForm(BootstrapFormMixin, forms.Form):
         label="Payment method",
     )
 
+    promo_code = forms.CharField(
+        required=False,
+        max_length=40,
+        label="Promo code",
+        help_text="Optional. Enter a valid promo code to receive a discount.",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Enter promo code",
+                "autocomplete": "off",
+            }
+        ),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["plan"].queryset = MembershipPlan.objects.filter(
@@ -44,6 +58,27 @@ class SubscribeForm(BootstrapFormMixin, forms.Form):
             )
         )
         self._style_fields()
+
+    def clean_promo_code(self):
+        return self.cleaned_data.get("promo_code", "").strip().upper()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        code = cleaned_data.get("promo_code")
+        plan = cleaned_data.get("plan")
+
+        if not code or not plan:
+            return cleaned_data
+
+        try:
+            promo = PromoCode.objects.get(code=code)
+            promo.calculate_discount(plan.price)
+        except PromoCode.DoesNotExist:
+            self.add_error("promo_code", "This promo code does not exist.")
+        except ValidationError as error:
+            self.add_error("promo_code", error)
+
+        return cleaned_data
 
 
 class PaymentMethodForm(BootstrapFormMixin, forms.Form):
@@ -71,3 +106,40 @@ class FreezeForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._style_fields()
+
+
+class PromoCodeForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = PromoCode
+        fields = [
+            "code",
+            "discount_type",
+            "discount_value",
+            "expiry_date",
+            "max_uses",
+            "is_active",
+        ]
+        widgets = {
+            "expiry_date": forms.DateInput(attrs={"type": "date"}),
+        }
+        labels = {
+            "discount_type": "Discount type",
+            "discount_value": "Discount value",
+            "expiry_date": "Expiry date",
+            "max_uses": "Maximum uses",
+            "is_active": "Active",
+        }
+        help_texts = {
+            "discount_value": (
+                "Enter a percentage from 0.01 to 100, or a fixed amount."
+            ),
+            "max_uses": "The total number of times this code can be used.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+        self.fields["is_active"].widget.attrs["class"] = "form-check-input"
+
+    def clean_code(self):
+        return self.cleaned_data["code"].strip().upper()
