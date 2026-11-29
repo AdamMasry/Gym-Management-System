@@ -12,6 +12,7 @@
           <tr>
             <th>Invoice</th>
             <th>Plan</th>
+            <th>Discount</th>
             <th>Amount</th>
             <th>Payment Method</th>
             <th>Date</th>
@@ -23,6 +24,7 @@
             <tr>
               <td>{{ payment.invoice_number }}</td>
               <td>{{ payment.plan.name }}</td>
+              <td>{{ payment.discount_amount }}</td>
               <td>{{ payment.amount }}</td>
               <td>{{ payment.get_payment_method_display }}</td>
               <td>{{ payment.payment_date|date:"M j, Y H:i" }}</td>
