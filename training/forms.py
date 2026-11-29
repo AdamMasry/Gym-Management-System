@@ -108,3 +108,15 @@ ExerciseFormSet = inlineformset_factory(
     validate_min=True,
     can_delete=True,
 )
+
+class BookingForm(BootstrapFormMixin, forms.Form):
+    class_date = forms.DateField(
+        label="Class Date",
+        widget=forms.DateInput(
+            attrs={"type": "date"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
