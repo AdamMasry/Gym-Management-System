@@ -135,3 +135,51 @@ class PlanExercise(models.Model):
 
     def __str__(self):
         return f"{self.name}: {self.sets} x {self.reps}"
+
+class Booking(models.Model):
+    class Status(models.TextChoices):
+        BOOKED = "BOOKED", "Booked"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="class_bookings",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+
+    gym_class = models.ForeignKey(
+        GymClass,
+        on_delete=models.CASCADE,
+        related_name="bookings",
+    )
+
+    class_date = models.DateField()
+
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.BOOKED,
+    )
+
+    booked_at = models.DateTimeField(auto_now_add=True)
+
+    cancelled_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["class_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["member", "gym_class", "class_date"],
+                name="unique_member_class_booking",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.member} - {self.gym_class.name} "
+            f"({self.class_date})"
+        )

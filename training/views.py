@@ -2,11 +2,19 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from datetime import datetime, timedelta
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from memberships.models import Membership
+
 from accounts.models import User
 from accounts.permissions import role_required
 
-from .forms import AssignTrainerForm, ExerciseFormSet, GymClassForm, TrainerProfileForm, WorkoutPlanForm
-from .models import GymClass, TrainerAssignment, TrainerProfile, WorkoutPlan
+from .forms import AssignTrainerForm, ExerciseFormSet, GymClassForm, TrainerProfileForm, WorkoutPlanForm, BookingForm
+from .models import GymClass, TrainerAssignment, TrainerProfile, WorkoutPlan, Booking
 
 
 @login_required
@@ -239,3 +247,270 @@ def workout_plan_delete(request, pk):
     plan = get_my_plan(request, pk)
     plan.delete()
     return redirect("member_workout_plans", member_id=plan.member_id)
+
+@role_required(User.Role.MEMBER)
+def book_class(request, pk):
+    gym_class = get_object_or_404(GymClass, pk=pk)
+
+    today = timezone.localdate()
+
+    day_index = next(
+        index
+        for index, (value, label) in enumerate(GymClass.Day.choices)
+        if value == gym_class.day
+    )
+
+    days_ahead = (day_index - today.weekday()) % 7
+
+    default_date = today + timedelta(days=days_ahead)
+
+    if (
+        days_ahead == 0
+        and gym_class.class_time <= timezone.localtime().time()
+    ):
+        default_date += timedelta(days=7)
+
+    if request.method == "POST":
+        form = BookingForm(request.POST)
+    else:
+        form = BookingForm(
+            initial={"class_date": default_date}
+        )
+
+    error = None
+
+    if request.method == "POST" and form.is_valid():
+        class_date = form.cleaned_data["class_date"]
+
+        try:
+            with transaction.atomic():
+
+                # Prevent simultaneous bookings by the same member.
+                member = User.objects.select_for_update().get(
+                    pk=request.user.pk
+                )
+
+                # Protect class capacity against concurrent bookings.
+                locked_class = GymClass.objects.select_for_update().get(
+                    pk=pk
+                )
+
+                if class_date < timezone.localdate():
+                    raise ValidationError(
+                        "You cannot book a class in the past."
+                    )
+
+                day_map = {
+                    value: index
+                    for index, (value, label)
+                    in enumerate(GymClass.Day.choices)
+                }
+
+                if class_date.weekday() != day_map[locked_class.day]:
+                    raise ValidationError(
+                        "Please select a date that matches the class day."
+                    )
+
+                class_start = timezone.make_aware(
+                    datetime.combine(
+                        class_date,
+                        locked_class.class_time,
+                    ),
+                    timezone.get_current_timezone(),
+                )
+
+                if class_start <= timezone.now():
+                    raise ValidationError(
+                        "This class has already started."
+                    )
+
+                # Check active membership.
+                membership = Membership.objects.filter(
+                    member=member
+                ).first()
+
+                if (
+                    membership is None
+                    or membership.status != Membership.Status.ACTIVE
+                ):
+                    raise ValidationError(
+                        "You need an active membership to book a class."
+                    )
+
+                # Check for an existing booking.
+                existing_booking = Booking.objects.filter(
+                    member=member,
+                    gym_class=locked_class,
+                    class_date=class_date,
+                ).first()
+
+                if (
+                    existing_booking
+                    and existing_booking.status == Booking.Status.BOOKED
+                ):
+                    raise ValidationError(
+                        "You have already booked this class."
+                    )
+
+                # Check available capacity.
+                booked_count = Booking.objects.filter(
+                    gym_class=locked_class,
+                    class_date=class_date,
+                    status=Booking.Status.BOOKED,
+                ).count()
+
+                if booked_count >= locked_class.capacity:
+                    raise ValidationError(
+                        "Sorry, this class is full."
+                    )
+
+                # Check overlapping bookings.
+                new_end = class_start + timedelta(
+                    minutes=locked_class.duration_minutes
+                )
+
+                other_bookings = Booking.objects.filter(
+                    member=member,
+                    class_date=class_date,
+                    status=Booking.Status.BOOKED,
+                ).select_related("gym_class")
+
+                for booking in other_bookings:
+
+                    other_start = timezone.make_aware(
+                        datetime.combine(
+                            booking.class_date,
+                            booking.gym_class.class_time,
+                        ),
+                        timezone.get_current_timezone(),
+                    )
+
+                    other_end = other_start + timedelta(
+                        minutes=booking.gym_class.duration_minutes
+                    )
+
+                    if (
+                        class_start < other_end
+                        and other_start < new_end
+                    ):
+                        raise ValidationError(
+                            "This class overlaps another booking."
+                        )
+
+                # Create or reactivate the booking.
+                if existing_booking:
+                    existing_booking.status = Booking.Status.BOOKED
+                    existing_booking.cancelled_at = None
+                    existing_booking.save(
+                        update_fields=["status", "cancelled_at"]
+                    )
+                else:
+                    Booking.objects.create(
+                        member=member,
+                        gym_class=locked_class,
+                        class_date=class_date,
+                    )
+
+        except ValidationError as exc:
+            error = exc.messages[0]
+
+        else:
+            return redirect("my_bookings")
+
+    selected_date = (
+        form.cleaned_data.get("class_date", default_date)
+        if form.is_valid()
+        else default_date
+    )
+
+    booked_count = Booking.objects.filter(
+        gym_class=gym_class,
+        class_date=selected_date,
+        status=Booking.Status.BOOKED,
+    ).count()
+
+    remaining_spots = max(
+        0,
+        gym_class.capacity - booked_count,
+    )
+
+    return render(
+        request,
+        "training/booking_form.html",
+        {
+            "form": form,
+            "gym_class": gym_class,
+            "error": error,
+            "remaining_spots": remaining_spots,
+        },
+    )
+
+@role_required(User.Role.MEMBER)
+def my_bookings(request):
+    bookings = (
+        Booking.objects
+        .filter(member=request.user)
+        .select_related("gym_class", "gym_class__trainer")
+        .order_by("-class_date")
+    )
+
+    return render(
+        request,
+        "training/my_bookings.html",
+        {"bookings": bookings},
+    )
+
+@require_POST
+@role_required(User.Role.MEMBER)
+def cancel_booking(request, pk):
+
+    with transaction.atomic():
+
+        booking = get_object_or_404(
+            Booking.objects.select_for_update().select_related(
+                "gym_class"
+            ),
+            pk=pk,
+            member=request.user,
+            status=Booking.Status.BOOKED,
+        )
+
+        class_start = timezone.make_aware(
+            datetime.combine(
+                booking.class_date,
+                booking.gym_class.class_time,
+            ),
+            timezone.get_current_timezone(),
+        )
+
+        cancellation_deadline = (
+            class_start - timedelta(hours=2)
+        )
+
+        if timezone.now() > cancellation_deadline:
+
+            bookings = Booking.objects.filter(
+                member=request.user
+            ).select_related("gym_class", "gym_class__trainer")
+
+            return render(
+                request,
+                "training/my_bookings.html",
+                {
+                    "bookings": bookings,
+                    "error": (
+                        "Cancellation is not allowed within "
+                        "2 hours of the class."
+                    ),
+                },
+                status=400,
+            )
+
+        booking.status = Booking.Status.CANCELLED
+        booking.cancelled_at = timezone.now()
+
+        booking.save(
+            update_fields=["status", "cancelled_at"]
+        )
+
+    return redirect("my_bookings")

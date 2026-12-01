@@ -17,4 +17,7 @@ urlpatterns = [
     path("workouts/members/<int:member_id>/new/", views.workout_plan_create, name="workout_plan_create"),
     path("workouts/<int:pk>/edit/", views.workout_plan_edit, name="workout_plan_edit"),
     path("workouts/<int:pk>/delete/", views.workout_plan_delete, name="workout_plan_delete"),
+    path("classes/<int:pk>/book/", views.book_class, name="book_class"),
+    path("my-bookings/", views.my_bookings, name="my_bookings"),
+    path("bookings/<int:pk>/cancel/", views.cancel_booking, name="cancel_booking"),
 ]

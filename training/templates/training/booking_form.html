@@ -1,0 +1,78 @@
+
+{% extends "base.html" %}
+
+{% block title %}Book a Class{% endblock %}
+
+{% block content %}
+
+<h1>Book a Class</h1>
+
+<p class="page-sub">
+    Reserve your spot in a training session.
+</p>
+
+<div class="card p-4 mb-4">
+
+    <h4>{{ gym_class.name }}</h4>
+
+    <p>
+        <strong>Day:</strong>
+        {{ gym_class.get_day_display }}
+    </p>
+
+    <p>
+        <strong>Time:</strong>
+        {{ gym_class.class_time|time:"H:i" }}
+    </p>
+
+    <p>
+        <strong>Duration:</strong>
+        {{ gym_class.duration_minutes }} minutes
+    </p>
+
+    <p>
+        <strong>Available spots:</strong>
+        {{ remaining_spots }} / {{ gym_class.capacity }}
+    </p>
+
+</div>
+
+{% if error %}
+    <div class="form-alert" role="alert">
+        {{ error }}
+    </div>
+{% endif %}
+
+{% if remaining_spots > 0 %}
+
+    <form method="post" style="max-width: 560px">
+
+        {% csrf_token %}
+
+        {% include "includes/form_fields.html" %}
+
+        <button type="submit" class="btn btn-primary">
+            Confirm Booking
+        </button>
+
+        <a href="{% url 'class_schedule' %}"
+           class="btn btn-quiet">
+            Back
+        </a>
+
+    </form>
+
+{% else %}
+
+    <p class="empty-state">
+        This class is currently full.
+    </p>
+
+    <a href="{% url 'class_schedule' %}"
+       class="btn btn-quiet">
+        Back to Schedule
+    </a>
+
+{% endif %}
+
+{% endblock %}

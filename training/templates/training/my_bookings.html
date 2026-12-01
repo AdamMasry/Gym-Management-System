@@ -1,0 +1,104 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Bookings{% endblock %}
+
+{% block content %}
+
+<h1>My Bookings</h1>
+
+<p class="page-sub">
+    Manage your upcoming training sessions.
+</p>
+
+{% if error %}
+    <div class="form-alert" role="alert">
+        {{ error }}
+    </div>
+{% endif %}
+
+{% if bookings %}
+
+    <div class="list-group">
+
+        {% for booking in bookings %}
+
+            <div class="list-group-item">
+
+                <div class="d-flex justify-content-between
+                            align-items-start flex-wrap gap-3">
+
+                    <div>
+
+                        <h5>{{ booking.gym_class.name }}</h5>
+
+                        <p class="mb-1">
+                            <strong>Date:</strong>
+                            {{ booking.class_date|date:"M d, Y" }}
+                        </p>
+
+                        <p class="mb-1">
+                            <strong>Time:</strong>
+                            {{ booking.gym_class.class_time|time:"H:i" }}
+                        </p>
+
+                        <p class="mb-1">
+                            <strong>Trainer:</strong>
+                            {{ booking.gym_class.trainer.get_full_name|default:booking.gym_class.trainer.email }}
+                        </p>
+
+                        <p class="mb-0">
+                            <strong>Status:</strong>
+
+                            {% if booking.status == "BOOKED" %}
+                                <span class="role-tag">Booked</span>
+                            {% else %}
+                                <span class="role-tag">Cancelled</span>
+                            {% endif %}
+                        </p>
+
+                    </div>
+
+                    {% if booking.status == "BOOKED" %}
+
+                        <form method="post"
+                              action="{% url 'cancel_booking' booking.pk %}">
+
+                            {% csrf_token %}
+
+                            <button type="submit"
+                                    class="btn btn-quiet"
+                                    onclick="return confirm('Are you sure you want to cancel this booking?');">
+
+                                Cancel Booking
+
+                            </button>
+
+                        </form>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <p class="empty-state">
+        You have no bookings yet.
+    </p>
+
+{% endif %}
+
+<a href="{% url 'class_schedule' %}"
+   class="btn btn-primary mt-3">
+
+    Browse Classes
+
+</a>
+
+{% endblock %}
