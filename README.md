@@ -9,10 +9,28 @@ and each account has a role: Admin, Trainer or Member.
 2. Create a virtual environment: `python -m venv venv`
 3. Activate it: `venv\Scripts\activate`
 4. Install the packages: `pip install -r requirements.txt`
-5. Create the database: `python manage.py migrate`
+5. Set up PostgreSQL 17 (see "Database setup" below), then create the tables: `python manage.py migrate`
 6. Create an admin account: `python manage.py createsuperuser`
 7. Start the server: `python manage.py runserver`
 8. Open http://127.0.0.1:8000
+
+## Database setup (PostgreSQL 17)
+
+The project uses PostgreSQL. Each developer runs their own database on their own computer.
+
+1. Install PostgreSQL 17.
+2. Open psql and run these three lines, using your own password:
+
+   ```sql
+   CREATE USER nabd WITH PASSWORD 'your-password';
+   CREATE DATABASE nabd OWNER nabd;
+   ALTER USER nabd CREATEDB;
+   ```
+
+3. Create a file called `.env` in the project root. It is not committed to git. Ask Adam for the values. It needs these names: `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DEBUG`, `ALLOWED_HOSTS`.
+4. Run `python manage.py migrate`.
+
+Without a `.env` file the site will not run. `CREATEDB` is needed so Django can create a temporary database when running tests.
 
 ## Pages
 
@@ -61,7 +79,7 @@ Import `User` from `accounts.models` as well.
 ## Notes for developers
 
 - After pulling changes that touch the models, run `python manage.py migrate`.
-- If migrate fails on an old local database, delete `db.sqlite3` and run it again.
+- If migrate fails, check that PostgreSQL is running and that the values in your `.env` are correct.
 - Pages extend `base.html`. Shared styles are in `accounts/static/css/site.css`.
 
 ## Promo codes
