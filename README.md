@@ -89,3 +89,7 @@ at `/promo-codes/`. Each code can provide either a percentage discount or a
 fixed amount discount, with an expiry date and a maximum number of uses.
 Members can enter an optional promo code when subscribing to a membership plan.
 The final amount and discount are saved with the payment and shown on the invoice.
+
+## Credits
+
+Photos from Unsplash.

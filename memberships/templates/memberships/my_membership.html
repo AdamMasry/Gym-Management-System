@@ -10,7 +10,7 @@
   {% endif %}
 
   {% if membership %}
-    <table class="table align-middle" style="max-width: 560px">
+    <table class="table table-plain align-middle" style="max-width: 560px">
       <tbody>
         <tr>
           <th>Plan</th>
@@ -38,8 +38,8 @@
       </tbody>
     </table>
 
-    <div class="d-flex gap-2 flex-wrap">
-      <form method="post" action="{% url 'renew_membership' %}" class="m-0">
+    <div class="membership-actions">
+      <form method="post" action="{% url 'renew_membership' %}" class="renew-box">
         {% csrf_token %}
 
         {% for field in payment_form %}
@@ -52,18 +52,17 @@
           </div>
         {% endfor %}
 
-        <button type="submit" class="btn btn-primary">Renew and Pay</button>
+        <button type="submit" class="btn btn-primary w-100">Renew and Pay</button>
       </form>
 
-      {% if membership.status == "EXPIRED" %}
-        <a class="btn btn-quiet" href="{% url 'subscribe' %}">
-          Choose another plan
-        </a>
-      {% elif membership.status == "ACTIVE" %}
-        <a class="btn btn-quiet" href="{% url 'freeze_membership' %}">
-          Freeze
-        </a>
-      {% endif %}
+      <div class="membership-links">
+        {% if membership.status == "EXPIRED" %}
+          <a class="btn btn-quiet" href="{% url 'subscribe' %}">Choose another plan</a>
+        {% elif membership.status == "ACTIVE" %}
+          <a class="btn btn-quiet" href="{% url 'freeze_membership' %}">Freeze</a>
+        {% endif %}
+        <a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment history</a>
+      </div>
     </div>
 
   {% else %}
@@ -73,11 +72,8 @@
         Subscribe to a plan
       </a>
     </p>
+    <p>
+      <a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment history</a>
+    </p>
   {% endif %}
-
-  <p class="mt-3">
-    <a class="btn btn-quiet" href="{% url 'payment_history' %}">
-      Payment History
-    </a>
-  </p>
 {% endblock %}
