@@ -17,7 +17,10 @@
   <header class="site-nav">
     <a class="site-brand" href="{% url 'home' %}"><span>N</span>abd</a>
     {% if user.is_authenticated %}
-    <div class="site-nav-user">
+    <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="site-nav-user" id="site-menu">
       {% if user.role == "ADMIN" %}
       <a class="btn btn-quiet" href="{% url 'admin_panel' %}">Admin</a>
       <a class="btn btn-quiet" href="{% url 'membership_list' %}">Memberships</a>
@@ -42,6 +45,11 @@
         <button type="submit" class="btn btn-quiet">Log out</button>
       </form>
     </div>
+    {% else %}
+    <div class="site-nav-guest">
+      <a class="btn btn-quiet" href="{% url 'login' %}">Log in</a>
+      <a class="btn btn-primary btn-sm" href="{% url 'signup' %}">Sign up</a>
+    </div>
     {% endif %}
   </header>
 
@@ -50,6 +58,63 @@
     {% block content %}{% endblock %}
   </main>
   {% endblock %}
+
+  <footer class="site-footer">
+    <div class="footer-wrap">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <a class="site-brand" href="{% url 'home' %}"><span>N</span>abd</a>
+          <p>Your pulse. Your progress.</p>
+        </div>
+        <nav class="footer-col" aria-label="Footer">
+          <h2>Explore</h2>
+          {% if user.is_authenticated %}
+          <a href="{% url 'trainer_list' %}">Trainers</a>
+          <a href="{% url 'class_schedule' %}">Classes</a>
+          <a href="{% url 'plan_list' %}">Plans</a>
+          {% else %}
+          <a href="{% url 'login' %}">Log in</a>
+          <a href="{% url 'signup' %}">Sign up</a>
+          {% endif %}
+        </nav>
+        <div class="footer-col">
+          <h2>Opening hours</h2>
+          <p>Open every day</p>
+          <p>6:00 AM to 12:00 AM</p>
+          {% comment %}
+          Add the gym email here later:
+          <h2>Contact</h2>
+          <a href="mailto:gym@your-domain.com">gym@your-domain.com</a>
+          {% endcomment %}
+        </div>
+      </div>
+      <p class="footer-copy">&copy; {% now "Y" %} Nabd. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var toggle = document.querySelector(".nav-toggle");
+      var menu = document.getElementById("site-menu");
+      if (!toggle || !menu) return;
+
+      function setOpen(open) {
+        menu.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      }
+
+      toggle.addEventListener("click", function () {
+        setOpen(!menu.classList.contains("is-open"));
+      });
+      document.addEventListener("click", function (e) {
+        if (!menu.contains(e.target) && !toggle.contains(e.target)) setOpen(false);
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") setOpen(false);
+      });
+    })();
+  </script>
 </body>
 
 </html>

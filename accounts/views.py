@@ -1,3 +1,8 @@
+from datetime import datetime, timedelta
+from django.db.models import Count, Q, Sum
+from django.utils import timezone
+from memberships.models import Membership, MembershipPlan, Payment, PromoCode
+from training.models import Booking, GymClass, PlanExercise, TrainerAssignment, WorkoutPlan
 from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -22,9 +27,209 @@ def signup(request):
     return render(request, "accounts/signup.html", {"form": form})
 
 
-@login_required
+DAY_CODES = GymClass.Day.values  # ["MON", "TUE", ..., "SUN"]
+
+
+def next_date_of(gym_class, now):
+    """The next date this weekly class happens (today only if it has not started)."""
+    days_ahead = (DAY_CODES.index(gym_class.day) - now.weekday()) % 7
+    if days_ahead == 0 and gym_class.class_time <= now.time():
+        days_ahead = 7
+    return now.date() + timedelta(days=days_ahead)
+
+
+def booked_on(gym_class, class_date):
+    return Booking.objects.filter(
+        gym_class=gym_class,
+        class_date=class_date,
+        status=Booking.Status.BOOKED,
+    ).count()
+
+
+def classes_with_bookings(queryset, class_date):
+    """Adds .booked, .spots_left and .percent to each class for one date."""
+    queryset = queryset.annotate(
+        booked=Count(
+            "bookings",
+            filter=Q(
+                bookings__class_date=class_date,
+                bookings__status=Booking.Status.BOOKED,
+            ),
+        )
+    ).order_by("class_time")
+    classes = list(queryset)
+    for gym_class in classes:
+        gym_class.spots_left = max(gym_class.capacity - gym_class.booked, 0)
+        gym_class.percent = round(gym_class.booked * 100 / gym_class.capacity)
+    return classes
+
+
+def visitor_context():
+    day_order = {code: index for index, code in enumerate(DAY_CODES)}
+    classes = sorted(
+        GymClass.objects.all(),
+        key=lambda c: (day_order[c.day], c.class_time),
+    )
+    return {
+        "plans": MembershipPlan.objects.filter(is_active=True)[:3],
+        "preview_classes": classes[:6],
+    }
+
+
+def member_context(user, now):
+    today = now.date()
+    today_code = DAY_CODES[today.weekday()]
+    context = {}
+
+    membership = (
+        Membership.objects.filter(member=user).select_related("plan").first()
+    )
+    context["membership"] = membership
+    if membership:
+        total_days = max((membership.end_date - membership.start_date).days, 1)
+        used_days = min(max((today - membership.start_date).days, 0), total_days)
+        context["days_left"] = max((membership.end_date - today).days, 0)
+        context["used_days"] = used_days
+        context["total_days"] = total_days
+        context["used_percent"] = round(used_days * 100 / total_days)
+
+    now_naive = now.replace(tzinfo=None)
+    bookings = (
+        Booking.objects.filter(
+            member=user,
+            status=Booking.Status.BOOKED,
+            class_date__gte=today,
+        )
+        .select_related("gym_class", "gym_class__trainer")
+        .order_by("class_date", "gym_class__class_time")
+    )
+    for booking in bookings:
+        start = datetime.combine(booking.class_date, booking.gym_class.class_time)
+        if start > now_naive:
+            days_until = (booking.class_date - today).days
+            context["next_class"] = {
+                "booking": booking,
+                "when": (
+                    "Today" if days_until == 0
+                    else "Tomorrow" if days_until == 1
+                    else f"In {days_until} days"
+                ),
+                "spots_left": max(
+                    booking.gym_class.capacity
+                    - booked_on(booking.gym_class, booking.class_date),
+                    0,
+                ),
+            }
+            break
+
+    booked_ids = set(
+        Booking.objects.filter(
+            member=user, class_date=today, status=Booking.Status.BOOKED
+        ).values_list("gym_class_id", flat=True)
+    )
+    todays = classes_with_bookings(
+        GymClass.objects.filter(day=today_code, class_time__gt=now.time()),
+        today,
+    )
+    today_classes = []
+    for gym_class in todays:
+        gym_class.is_booked = gym_class.pk in booked_ids
+        if gym_class.spots_left > 0 or gym_class.is_booked:
+            today_classes.append(gym_class)
+    context["today_classes"] = today_classes
+
+    assignment = (
+        TrainerAssignment.objects.filter(member=user)
+        .select_related("trainer")
+        .first()
+    )
+    context["coach"] = assignment.trainer if assignment else None
+    context["has_plan"] = WorkoutPlan.objects.filter(member=user).exists()
+    context["today_exercises"] = PlanExercise.objects.filter(
+        plan__member=user, day=today_code
+    )[:4]
+    return context
+
+
+def trainer_context(user, now):
+    today = now.date()
+    today_code = DAY_CODES[today.weekday()]
+    context = {}
+
+    my_classes = list(GymClass.objects.filter(trainer=user))
+    context["class_count"] = len(my_classes)
+    if my_classes:
+        gym_class = min(
+            my_classes, key=lambda c: (next_date_of(c, now), c.class_time)
+        )
+        class_date = next_date_of(gym_class, now)
+        booked = booked_on(gym_class, class_date)
+        context["next_class"] = {
+            "gym_class": gym_class,
+            "date": class_date,
+            "booked": booked,
+            "spots_left": max(gym_class.capacity - booked, 0),
+            "percent": round(booked * 100 / gym_class.capacity),
+        }
+
+    with_plan = set(
+        WorkoutPlan.objects.filter(trainer=user).values_list("member_id", flat=True)
+    )
+    assignments = TrainerAssignment.objects.filter(trainer=user).select_related(
+        "member"
+    )
+    members = [
+        {"user": a.member, "has_plan": a.member_id in with_plan}
+        for a in assignments
+    ]
+    context["member_count"] = len(members)
+    context["members"] = members[:4]
+    context["no_plan"] = [m for m in members if not m["has_plan"]][:3]
+    context["no_plan_count"] = len([m for m in members if not m["has_plan"]])
+    context["plan_count"] = WorkoutPlan.objects.filter(trainer=user).count()
+    context["today_classes"] = classes_with_bookings(
+        GymClass.objects.filter(trainer=user, day=today_code), today
+    )
+    return context
+
+
+def admin_context(today):
+    revenue = Payment.objects.filter(
+        payment_date__year=today.year,
+        payment_date__month=today.month,
+    ).aggregate(total=Sum("amount"))["total"]
+    return {
+        "stats": {
+            "members": User.objects.filter(role=User.Role.MEMBER).count(),
+            "active": Membership.objects.filter(end_date__gte=today)
+            .exclude(frozen_until__gt=today)
+            .count(),
+            "ending": Membership.objects.filter(
+                end_date__gte=today,
+                end_date__lte=today + timedelta(days=7),
+            ).count(),
+            "revenue": revenue or 0,
+            "promos": PromoCode.objects.filter(
+                is_active=True, expiry_date__gte=today
+            ).count(),
+        }
+    }
+
+
 def home(request):
-    return render(request, "accounts/home.html")
+    now = timezone.localtime()
+    user = request.user
+
+    if not user.is_authenticated:
+        context = visitor_context()
+    elif user.role == User.Role.MEMBER:
+        context = member_context(user, now)
+    elif user.role == User.Role.TRAINER:
+        context = trainer_context(user, now)
+    else:
+        context = admin_context(now.date())
+
+    return render(request, "accounts/home.html", context)
 
 
 @role_required(User.Role.ADMIN)
