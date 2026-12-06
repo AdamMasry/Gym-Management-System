@@ -6,9 +6,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>
-    if (window.matchMedia("(prefers-color-scheme: light)").matches) {
-      document.documentElement.setAttribute("data-bs-theme", "light");
-    }
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem("nabd-theme"); } catch (e) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      document.documentElement.setAttribute("data-bs-theme", theme);
+    })();
   </script>
   <title>{% block title %}Nabd{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
@@ -30,6 +35,7 @@
       <a href="{% url 'membership_list' %}"{% if current == "membership_list" %} class="is-current" aria-current="page"{% endif %}>Memberships</a>
       <a href="{% url 'plan_list' %}"{% if current == "plan_list" %} class="is-current" aria-current="page"{% endif %}>Plans</a>
       <a href="{% url 'promo_code_list' %}"{% if current == "promo_code_list" %} class="is-current" aria-current="page"{% endif %}>Promo Codes</a>
+      <a href="{% url 'check_in' %}"{% if current == "check_in" %} class="is-current" aria-current="page"{% endif %}>Check In</a>
       {% elif user.role == "MEMBER" %}
       <a href="{% url 'my_membership' %}"{% if current == "my_membership" %} class="is-current" aria-current="page"{% endif %}>My Membership</a>
       <a href="{% url 'my_bookings' %}"{% if current == "my_bookings" %} class="is-current" aria-current="page"{% endif %}>My Bookings</a>
@@ -43,6 +49,10 @@
       {% endif %}
     </nav>
     {% endwith %}
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode">
+      <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+    </button>
     <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-menu">
       <span class="nav-line"></span><span class="nav-line"></span><span class="nav-line"></span>
       <span class="acct">
@@ -55,6 +65,7 @@
       <a class="btn btn-quiet menu-dup" href="{% url 'admin_panel' %}">Admin</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'membership_list' %}">Memberships</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'promo_code_list' %}">Promo Codes</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'check_in' %}">Check In</a>
       {% endif %}
       {% if user.role == "MEMBER" %}
       <a class="btn btn-quiet menu-dup" href="{% url 'my_membership' %}">My Membership</a>
@@ -77,6 +88,10 @@
     </div>
     {% else %}
     <div class="site-nav-guest">
+      <button class="theme-toggle" type="button" aria-label="Switch to light mode">
+        <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </button>
       <a class="btn btn-quiet" href="{% url 'login' %}">Log In</a>
       <a class="btn btn-primary btn-sm" href="{% url 'signup' %}">Sign Up</a>
     </div>
@@ -143,6 +158,30 @@
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") setOpen(false);
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var buttons = document.querySelectorAll(".theme-toggle");
+
+      function setLabels() {
+        var dark = root.getAttribute("data-bs-theme") === "dark";
+        buttons.forEach(function (button) {
+          button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+        });
+      }
+
+      buttons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          var next = root.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
+          root.setAttribute("data-bs-theme", next);
+          try { localStorage.setItem("nabd-theme", next); } catch (e) {}
+          setLabels();
+        });
+      });
+
+      setLabels();
     })();
   </script>
 </body>

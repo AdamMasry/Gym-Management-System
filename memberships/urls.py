@@ -21,4 +21,8 @@ urlpatterns = [
 
     path("payments/", views.payment_history, name="payment_history"),
     path("payments/<int:pk>/invoice/", views.invoice_detail, name="invoice_detail"),
+
+    path("check-in/", views.check_in, name="check_in"),
+    path("membership/check-in/", views.my_check_in, name="my_check_in"),
+    path("membership/check-in/status/", views.my_check_in_status, name="my_check_in_status"),
 ]

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Membership, MembershipPlan, Payment, PromoCode
+from .models import CheckIn, Membership, MembershipPlan, Payment, PromoCode
 
 
 @admin.register(MembershipPlan)
@@ -66,3 +66,15 @@ class PaymentAdmin(admin.ModelAdmin):
     ]
     readonly_fields = ["invoice_number", "payment_date"]
     ordering = ["-payment_date"]
+
+
+@admin.register(CheckIn)
+class CheckInAdmin(admin.ModelAdmin):
+    list_display = ["member", "checked_at", "recorded_by"]
+    list_filter = ["checked_at"]
+    search_fields = [
+        "member__email",
+        "member__first_name",
+        "member__last_name",
+    ]
+    ordering = ["-checked_at"]

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Check In · Nabd{% endblock %}
+{% block content %}
+<div class="mbeat" aria-live="polite">
+  <div id="mbeat-code">
+    <h1>Check In</h1>
+    <p class="page-sub">Show this code at the front desk</p>
+    <div class="qr-box" role="img" aria-label="Your check-in QR code">{{ qr_svg }}</div>
+    <svg class="beat-line" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20h250l12-13 14 26 14-33 14 33 12-13h284"/></svg>
+    <div class="mbeat-id"><span class="mm-label">Member ID</span><b>{{ user.pk }}</b></div>
+    <p class="mbeat-wait">Waiting for the front desk</p>
+  </div>
+  <div id="mbeat-done" class="mbeat-done" hidden>
+    <svg class="beat-line" viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24h250l12-16 14 32 14-40 14 40 12-16h284"/></svg>
+    <p class="beat-verdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Welcome In</p>
+    <p class="beat-name" id="mbeat-time"></p>
+    <p class="beat-note">Have a good session</p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var url = "{% url 'my_check_in_status' %}";
+    var timer = setInterval(check, 3000);
+
+    function check() {
+      fetch(url, { headers: { "Accept": "application/json" }, cache: "no-store" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          if (!data || !data.checked_in_at) return;
+          clearInterval(timer);
+          document.getElementById("mbeat-time").textContent = "Checked in at " + data.checked_in_at;
+          document.getElementById("mbeat-code").hidden = true;
+          document.getElementById("mbeat-done").hidden = false;
+        })
+        .catch(function () {});
+    }
+  })();
+</script>
+{% endblock %}

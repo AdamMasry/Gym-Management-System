@@ -148,6 +148,7 @@
           <span>{{ used_days }} of {{ total_days }} days used</span>
           <span>{{ days_left }} day{{ days_left|pluralize }} left</span>
         </div>
+        <a class="btn {% if membership.status_label == 'Expired' %}btn-quiet{% else %}btn-primary{% endif %} w-100 d-md-none" href="{% url 'my_check_in' %}">Check In</a>
         {% if membership.status_label == "Expired" %}
         <a class="btn btn-primary w-100" href="{% url 'subscribe' %}">Choose Another Plan</a>
         {% else %}
@@ -309,6 +310,7 @@
       <a href="{% url 'membership_list' %}">Memberships</a>
       <a href="{% url 'plan_list' %}">Plans</a>
       <a href="{% url 'promo_code_list' %}">Promo Codes ({{ stats.promos }} Active)</a>
+      <a href="{% url 'check_in' %}">Check In</a>
       <a href="{% url 'admin_panel' %}">Admin Panel</a>
     </div>
     {% endif %}
