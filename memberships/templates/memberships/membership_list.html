@@ -16,7 +16,7 @@
             <td>{{ membership.plan.name }}</td>
             <td>{{ membership.start_date|date:"M j, Y" }}</td>
             <td>{{ membership.end_date|date:"M j, Y" }}</td>
-            <td>{{ membership.status_label }}</td>
+            <td><span class="status status-{{ membership.status|lower }}">{{ membership.status_label }}</span></td>
           </tr>
         {% endfor %}
       </tbody>

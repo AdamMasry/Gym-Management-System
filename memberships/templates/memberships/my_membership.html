@@ -1,8 +1,7 @@
-
 {% extends "base.html" %}
-{% block title %}My membership{% endblock %}
+{% block title %}My Membership{% endblock %}
 {% block content %}
-  <h1>My membership</h1>
+  <h1>My Membership</h1>
   <p class="page-sub">Your plan, dates and status.</p>
 
   {% if error %}
@@ -10,40 +9,50 @@
   {% endif %}
 
   {% if membership %}
-    <table class="table table-plain align-middle" style="max-width: 560px">
-      <tbody>
-        <tr>
-          <th>Plan</th>
-          <td>{{ membership.plan.name }} ({{ membership.plan.duration_days }} days)</td>
-        </tr>
-        <tr>
-          <th>Status</th>
-          <td><span class="role-tag">{{ membership.status_label }}</span></td>
-        </tr>
-        <tr>
-          <th>Start date</th>
-          <td>{{ membership.start_date|date:"M j, Y" }}</td>
-        </tr>
-        <tr>
-          <th>End date</th>
-          <td>{{ membership.end_date|date:"M j, Y" }}</td>
-        </tr>
+  <div class="mm mm-a">
+    <div>
+      <div class="mm-card">
+        <div class="mm-card-top">
+          <div class="mm-card-brand"><span>N</span>abd</div>
+          <span class="status status-{{ membership.status|lower }}">{{ membership.status_label }}</span>
+        </div>
+        <div class="mm-card-plan">
+          <div class="mm-plan-name">{{ membership.plan.name }}</div>
+          <div class="mm-plan-len">{{ membership.plan.duration_days }} days membership</div>
+        </div>
+        <div class="mm-card-bottom">
+          <div>
+            <p class="mm-label">Member</p>
+            <div class="mm-value">{{ user.get_full_name|default:user.email }}</div>
+          </div>
+          <div class="text-end">
+            <p class="mm-label">Valid</p>
+            <div class="mm-value mm-num">{{ membership.start_date|date:"M j, Y" }} &ndash; {{ membership.end_date|date:"M j, Y" }}</div>
+          </div>
+        </div>
+      </div>
 
-        {% if membership.status == "FROZEN" %}
-          <tr>
-            <th>Frozen until</th>
-            <td>{{ membership.frozen_until|date:"M j, Y" }}</td>
-          </tr>
-        {% endif %}
-      </tbody>
-    </table>
+      <div class="mm-progress">
+        <div class="bar"><div class="bar-fill" style="width: {{ used_percent }}%"></div></div>
+        <div class="bar-meta">
+          <span>{{ used_days }} of {{ total_days }} days used</span>
+          <span>{{ days_left }} day{{ days_left|pluralize }} left</span>
+        </div>
+      </div>
+      {% if membership.status == "FROZEN" %}
+        <p class="mm-muted mt-2">Frozen until {{ membership.frozen_until|date:"M j, Y" }}</p>
+      {% endif %}
+    </div>
 
-    <div class="membership-actions">
-      <form method="post" action="{% url 'renew_membership' %}" class="renew-box">
+    <div class="mm-panel">
+      <form method="post" action="{% url 'renew_membership' %}" class="mm-renew">
         {% csrf_token %}
-
+        <h2>Renew {{ membership.plan.name }}</h2>
+        <div class="mm-price mm-num">
+          {{ membership.plan.price|floatformat:"-2g" }}<small>EGP &middot; adds {{ membership.plan.duration_days }} days</small>
+        </div>
         {% for field in payment_form %}
-          <div class="mb-2">
+          <div>
             {{ field.label_tag }}
             {{ field }}
             {% for error in field.errors %}
@@ -51,29 +60,22 @@
             {% endfor %}
           </div>
         {% endfor %}
-
         <button type="submit" class="btn btn-primary w-100">Renew and Pay</button>
       </form>
-
-      <div class="membership-links">
+      <div class="mm-links">
         {% if membership.status == "EXPIRED" %}
-          <a class="btn btn-quiet" href="{% url 'subscribe' %}">Choose another plan</a>
+          <a href="{% url 'subscribe' %}">Choose Another Plan</a>
         {% elif membership.status == "ACTIVE" %}
-          <a class="btn btn-quiet" href="{% url 'freeze_membership' %}">Freeze</a>
+          <a href="{% url 'freeze_membership' %}">Freeze</a>
         {% endif %}
-        <a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment history</a>
+        <a href="{% url 'payment_history' %}">Payment History</a>
       </div>
     </div>
+  </div>
 
   {% else %}
     <p class="empty-state">You do not have a membership yet.</p>
-    <p>
-      <a class="btn btn-primary" href="{% url 'subscribe' %}">
-        Subscribe to a plan
-      </a>
-    </p>
-    <p>
-      <a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment history</a>
-    </p>
+    <p><a class="btn btn-primary" href="{% url 'subscribe' %}">Subscribe to a Plan</a></p>
+    <p><a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment History</a></p>
   {% endif %}
 {% endblock %}

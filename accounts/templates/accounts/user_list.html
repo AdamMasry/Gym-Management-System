@@ -2,10 +2,10 @@
 {% block title %}Users{% endblock %}
 {% block content %}
   <h1>Users</h1>
-    <p><a class="btn btn-primary" href="{% url 'user_create' %}">Add user</a></p>
+    <p><a class="btn btn-primary" href="{% url 'user_create' %}">Add User</a></p>
   <form method="get" class="d-flex gap-2 mb-3">
     <select name="role" class="form-select w-auto">
-      <option value="">All roles</option>
+      <option value="">All Roles</option>
       {% for value, label in roles %}
         <option value="{{ value }}" {% if value == selected_role %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
@@ -24,7 +24,7 @@
             <td>{{ u.get_full_name|default:"-" }}</td>
             <td>{{ u.email }}</td>
             <td>{{ u.get_role_display }}</td>
-            <td>{% if u.is_active %}Active{% else %}Deactivated{% endif %}</td>
+            <td>{% if u.is_active %}<span class="status status-active">Active</span>{% else %}<span class="status status-inactive">Deactivated</span>{% endif %}</td>
             <td class="text-end">
               <a class="btn btn-quiet btn-sm" href="{% url 'user_edit' u.pk %}">Edit</a>
             </td>

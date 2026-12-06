@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{% if is_new %}New workout plan{% else %}Edit workout plan{% endif %}{% endblock %}
+{% block title %}{% if is_new %}New Workout Plan{% else %}Edit Workout Plan{% endif %}{% endblock %}
 {% block content %}
-  <h1>{% if is_new %}New workout plan{% else %}Edit workout plan{% endif %}</h1>
+  <h1>{% if is_new %}New Workout Plan{% else %}Edit Workout Plan{% endif %}</h1>
   <p class="page-sub">For {{ member.get_full_name|default:member.email }}. Leave extra exercise rows empty if you don't need them.</p>
 
   <form method="post" novalidate>

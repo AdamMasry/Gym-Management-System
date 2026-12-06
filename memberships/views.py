@@ -141,6 +141,18 @@ def promo_code_edit(request, pk):
     )
 
 
+def membership_days(membership):
+    today = timezone.localdate()
+    total_days = max((membership.end_date - membership.start_date).days, 1)
+    used_days = min(max((today - membership.start_date).days, 0), total_days)
+    return {
+        "total_days": total_days,
+        "used_days": used_days,
+        "days_left": max((membership.end_date - today).days, 0),
+        "used_percent": round(used_days * 100 / total_days),
+    }
+
+
 @role_required(User.Role.MEMBER)
 def my_membership(request):
     membership = (
@@ -151,15 +163,12 @@ def my_membership(request):
     )
 
     payment_form = PaymentMethodForm()
+    context = {"membership": membership, "payment_form": payment_form}
 
-    return render(
-        request,
-        "memberships/my_membership.html",
-        {
-            "membership": membership,
-            "payment_form": payment_form,
-        },
-    )
+    if membership:
+        context.update(membership_days(membership))
+
+    return render(request, "memberships/my_membership.html", context)
 
 
 @role_required(User.Role.MEMBER)
@@ -263,6 +272,7 @@ def renew_membership(request):
             {
                 "membership": membership,
                 "payment_form": form,
+                **membership_days(membership),
             },
         )
 
@@ -288,6 +298,7 @@ def renew_membership(request):
                 "membership": membership,
                 "payment_form": form,
                 "error": error.messages[0],
+                **membership_days(membership),
             },
         )
 
@@ -299,6 +310,7 @@ def renew_membership(request):
                 "membership": membership,
                 "payment_form": form,
                 "error": "The payment could not be recorded. Please try again.",
+                **membership_days(membership),
             },
         )
 

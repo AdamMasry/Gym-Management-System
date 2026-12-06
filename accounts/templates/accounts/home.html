@@ -8,38 +8,37 @@
 
   <section class="hero" style="--hero-image: url('{% static 'images/hero.jpg' %}')">
     <div class="hero-inner">
-      <p class="hero-eyebrow">Welcome to Nabd</p>
-      <h1>Your pulse.<br>Your progress.</h1>
-      <p class="hero-text">Memberships, classes and training plans in one place.</p>
+      <h1>Book Classes and Train with a Coach at Nabd</h1>
+      <p class="hero-text">Book a spot in the weekly classes, follow the plan your trainer writes for you, and renew or freeze your membership online</p>
       <div class="hero-actions">
         <a class="btn btn-primary btn-lg" href="{% url 'signup' %}">Join Nabd</a>
-        <a class="btn btn-quiet btn-lg" href="{% url 'login' %}">Log in</a>
+        <a class="btn btn-quiet btn-lg" href="{% url 'login' %}">Log In</a>
       </div>
     </div>
   </section>
 
   <section class="home-section">
-    <p class="section-eyebrow">What you get</p>
-    <h2>Everything a gym needs</h2>
+    <p class="section-eyebrow">What You Get</p>
+    <h2>Classes, Coaching and Memberships</h2>
     <div class="card-grid">
       <article class="feature">
         <div class="feature-img" style="--img: url('{% static 'images/feature-classes.jpg' %}')"></div>
         <div class="feature-body">
-          <h3>Group classes</h3>
+          <h3>Group Classes</h3>
           <p>Book a spot in the weekly classes and cancel up to 2 hours before.</p>
         </div>
       </article>
       <article class="feature">
         <div class="feature-img" style="--img: url('{% static 'images/feature-training.jpg' %}')"></div>
         <div class="feature-body">
-          <h3>Personal training</h3>
+          <h3>Personal Training</h3>
           <p>Your trainer builds a workout plan just for you.</p>
         </div>
       </article>
       <article class="feature">
         <div class="feature-img" style="--img: url('{% static 'images/feature-plans.jpg' %}')"></div>
         <div class="feature-body">
-          <h3>Flexible memberships</h3>
+          <h3>Flexible Memberships</h3>
           <p>Choose a plan, renew it online, or freeze it when you travel.</p>
         </div>
       </article>
@@ -48,15 +47,15 @@
 
   {% if plans %}
   <section class="home-section">
-    <p class="section-eyebrow">Membership plans</p>
-    <h2>Pick your plan</h2>
+    <p class="section-eyebrow">Membership Plans</p>
+    <h2>Pick Your Plan</h2>
     <div class="card-grid">
       {% for plan in plans %}
       <article class="home-card">
         <h3>{{ plan.name }}</h3>
-        <div class="plan-price">{{ plan.price }}</div>
+        <div class="plan-price">{{ plan.price|floatformat:"-2g" }}<span class="price-cur">EGP</span></div>
         <p>{{ plan.duration_days }} days</p>
-        <a class="btn btn-quiet" href="{% url 'signup' %}">Get started</a>
+        <a class="btn btn-quiet" href="{% url 'signup' %}">Get Started</a>
       </article>
       {% endfor %}
     </div>
@@ -65,15 +64,20 @@
 
   {% if preview_classes %}
   <section class="home-section">
-    <p class="section-eyebrow">Weekly classes</p>
-    <h2>This week at Nabd</h2>
+    <p class="section-eyebrow">Weekly Classes</p>
+    <h2>This Week at Nabd</h2>
     <div class="class-list">
-      {% for c in preview_classes %}
-      <div class="class-row">
-        <span class="class-day">{{ c.get_day_display|slice:":3" }}</span>
-        <span class="class-time">{{ c.class_time|time:"H:i" }}</span>
-        <span class="class-name">{{ c.name }}</span>
-        <span class="class-meta">{{ c.duration_minutes }} min</span>
+      {% regroup preview_classes by get_day_display as day_list %}
+      {% for day in day_list %}
+      <div class="class-group">
+        <h3>{{ day.grouper }}</h3>
+        {% for c in day.list %}
+        <div class="class-row">
+          <span class="class-time">{{ c.class_time|time:"H:i" }}</span>
+          <span class="class-name">{{ c.name }}</span>
+          <span class="class-meta">{{ c.duration_minutes }} min</span>
+        </div>
+        {% endfor %}
       </div>
       {% endfor %}
     </div>
@@ -81,32 +85,30 @@
   {% endif %}
 
   <section class="cta-band">
-    <h2>Ready to start?</h2>
-    <p>Create your account and pick a plan in a minute.</p>
-    <a class="btn btn-dark btn-lg" href="{% url 'signup' %}">Join Nabd</a>
+    <h2>Pick a Plan and Book Your First Class</h2>
+    <p>Create your account and pick a plan in a minute</p>
+    <a class="btn btn-primary btn-lg" href="{% url 'signup' %}">Join Nabd</a>
   </section>
 
   {% else %}
 
-  <section class="hero hero-slim" style="--hero-image: url('{% static 'images/hero.jpg' %}')">
-    <div class="hero-inner">
-      <div>
-        <p class="hero-eyebrow">{{ user.get_role_display }}</p>
-        <h1>Welcome back, {{ user.first_name|default:user.email }}</h1>
-        <p class="hero-text">Your pulse. Your progress.</p>
-      </div>
-      {% if user.role == "TRAINER" %}
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="{% url 'class_create' %}">Add a class</a>
-        <a class="btn btn-quiet" href="{% url 'my_members' %}">My members</a>
-      </div>
-      {% elif user.role == "ADMIN" %}
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="{% url 'user_create' %}">Add a user</a>
-        <a class="btn btn-quiet" href="{% url 'admin_panel' %}">Admin panel</a>
-      </div>
-      {% endif %}
+  <section class="dash-head">
+    <div>
+      <p class="dash-eyebrow">{{ user.get_role_display }}</p>
+      <h1>{% now "l, F j" %}</h1>
+      <p class="dash-name">{{ user.get_full_name|default:user.email }}</p>
     </div>
+    {% if user.role == "TRAINER" %}
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{% url 'class_create' %}">Add a Class</a>
+      <a class="btn btn-quiet" href="{% url 'my_members' %}">My Members</a>
+    </div>
+    {% elif user.role == "ADMIN" %}
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{% url 'user_create' %}">Add a User</a>
+      <a class="btn btn-quiet" href="{% url 'admin_panel' %}">Admin Panel</a>
+    </div>
+    {% endif %}
   </section>
 
   <div class="dash">
@@ -114,21 +116,21 @@
     <div class="split">
       {% if next_class %}
       <article class="home-card home-card-main">
-        <p class="dash-eyebrow">Your next class</p>
+        <p class="dash-eyebrow">Your Next Class</p>
         <div class="big-title">{{ next_class.booking.gym_class.name }}</div>
         <p>{{ next_class.booking.class_date|date:"l, M j" }} at {{ next_class.booking.gym_class.class_time|time:"H:i" }} &middot; {{ next_class.booking.gym_class.duration_minutes }} min &middot; Coach {{ next_class.booking.gym_class.trainer.get_full_name|default:next_class.booking.gym_class.trainer.email }}</p>
         <div class="card-actions">
-          <a class="btn btn-primary" href="{% url 'my_bookings' %}">My bookings</a>
+          <a class="btn btn-primary" href="{% url 'my_bookings' %}">My Bookings</a>
           <span>{{ next_class.when }} &middot; {{ next_class.spots_left }} spot{{ next_class.spots_left|pluralize }} left</span>
         </div>
       </article>
       {% else %}
       <article class="home-card home-card-main">
-        <p class="dash-eyebrow">Your next class</p>
+        <p class="dash-eyebrow">Your Next Class</p>
         <div class="big-title">Nothing booked yet</div>
         <p>Pick a class from the weekly schedule.</p>
         <div class="card-actions">
-          <a class="btn btn-primary" href="{% url 'class_schedule' %}">Book a class</a>
+          <a class="btn btn-primary" href="{% url 'class_schedule' %}">Book a Class</a>
         </div>
       </article>
       {% endif %}
@@ -137,7 +139,7 @@
         {% if membership %}
         <div class="card-head">
           <h3>Membership</h3>
-          <span class="role-tag">{{ membership.status_label }}</span>
+          <span class="status status-{{ membership.status|lower }}">{{ membership.status_label }}</span>
         </div>
         <div class="card-name">{{ user.get_full_name|default:user.email }}</div>
         <p>{{ membership.plan.name }} &middot; ends {{ membership.end_date|date:"M j, Y" }}</p>
@@ -147,21 +149,21 @@
           <span>{{ days_left }} day{{ days_left|pluralize }} left</span>
         </div>
         {% if membership.status_label == "Expired" %}
-        <a class="btn btn-primary w-100" href="{% url 'subscribe' %}">Choose another plan</a>
+        <a class="btn btn-primary w-100" href="{% url 'subscribe' %}">Choose Another Plan</a>
         {% else %}
-        <a class="btn btn-quiet w-100" href="{% url 'my_membership' %}">Manage membership</a>
+        <a class="btn btn-quiet w-100" href="{% url 'my_membership' %}">Manage Membership</a>
         {% endif %}
         {% else %}
         <h3>Membership</h3>
         <p>You do not have a membership yet.</p>
-        <a class="btn btn-primary w-100" href="{% url 'subscribe' %}">Subscribe to a plan</a>
+        <a class="btn btn-primary w-100" href="{% url 'subscribe' %}">Subscribe to a Plan</a>
         {% endif %}
       </article>
     </div>
 
     <div class="split">
       <article class="home-card">
-        <h3>Classes today</h3>
+        <h3>Classes Today</h3>
         {% for c in today_classes %}
         <div class="row-line">
           <span>{{ c.class_time|time:"H:i" }} {{ c.name }}</span>
@@ -173,6 +175,7 @@
         </div>
         {% empty %}
         <p>No more classes you can book today.</p>
+        <a class="empty-link" href="{% url 'class_schedule' %}">See the Weekly Schedule</a>
         {% endfor %}
       </article>
 
@@ -192,31 +195,32 @@
         <p>Your coach has not written a plan for you yet.</p>
         {% endif %}
         {% else %}
-        <h3>Your coach</h3>
+        <h3>Your Coach</h3>
         <p>You do not have a coach yet. An admin assigns members to trainers.</p>
         {% endif %}
       </article>
     </div>
 
     <div class="link-row">
-      <a href="{% url 'my_workout_plan' %}">My workout plan</a>
-      <a href="{% url 'payment_history' %}">Payment history</a>
-      <a href="{% url 'my_bookings' %}">My bookings</a>
-      <a href="{% url 'class_schedule' %}">Class schedule</a>
+      <span class="link-row-label">Shortcuts</span>
+      <a href="{% url 'my_workout_plan' %}">My Workout Plan</a>
+      <a href="{% url 'payment_history' %}">Payment History</a>
+      <a href="{% url 'my_bookings' %}">My Bookings</a>
+      <a href="{% url 'class_schedule' %}">Class Schedule</a>
       {% if not coach %}<a href="{% url 'trainer_list' %}">Trainers</a>{% endif %}
     </div>
 
     {% elif user.role == "TRAINER" %}
     <div class="stat-strip stat-strip-3">
-      <div><div class="stat-label">Assigned members</div><div class="stat-number">{{ member_count }}</div></div>
-      <div><div class="stat-label">Weekly classes</div><div class="stat-number">{{ class_count }}</div></div>
-      <div><div class="stat-label">Plans written</div><div class="stat-number">{{ plan_count }}</div></div>
+      <div><div class="stat-label">Assigned Members</div><div class="stat-number">{{ member_count }}</div></div>
+      <div><div class="stat-label">Weekly Classes</div><div class="stat-number">{{ class_count }}</div></div>
+      <div><div class="stat-label">Plans Written</div><div class="stat-number">{{ plan_count }}</div></div>
     </div>
 
     <div class="split">
       {% if next_class %}
       <article class="home-card home-card-main">
-        <p class="dash-eyebrow">Your next class</p>
+        <p class="dash-eyebrow">Your Next Class</p>
         <div class="big-title">{{ next_class.gym_class.name }}</div>
         <p>{{ next_class.date|date:"l, M j" }} at {{ next_class.gym_class.class_time|time:"H:i" }} &middot; {{ next_class.gym_class.duration_minutes }} min</p>
         <div class="bar"><div class="bar-fill" style="width: {{ next_class.percent }}%"></div></div>
@@ -227,23 +231,23 @@
       </article>
       {% else %}
       <article class="home-card home-card-main">
-        <p class="dash-eyebrow">Your next class</p>
+        <p class="dash-eyebrow">Your Next Class</p>
         <div class="big-title">No classes yet</div>
         <p>Add a class to start taking bookings.</p>
         <div class="card-actions">
-          <a class="btn btn-primary" href="{% url 'class_create' %}">Add a class</a>
+          <a class="btn btn-primary" href="{% url 'class_create' %}">Add a Class</a>
         </div>
       </article>
       {% endif %}
 
       <article class="home-card">
-        <h3>Needs attention</h3>
+        <h3>Needs Attention</h3>
         {% if no_plan %}
         <p>{{ no_plan_count }} member{{ no_plan_count|pluralize }} {{ no_plan_count|pluralize:"has,have" }} no plan yet</p>
         {% for m in no_plan %}
         <div class="row-line">
           <span>{{ m.user.get_full_name|default:m.user.email }}</span>
-          <a href="{% url 'workout_plan_create' m.user.pk %}">Write plan</a>
+          <a href="{% url 'workout_plan_create' m.user.pk %}">Write Plan</a>
         </div>
         {% endfor %}
         {% elif member_count %}
@@ -256,7 +260,7 @@
 
     <div class="split">
       <article class="home-card">
-        <h3>Your classes today</h3>
+        <h3>Your Classes Today</h3>
         {% for c in today_classes %}
         <div class="fill-row">
           <span>{{ c.class_time|time:"H:i" }} {{ c.name }}</span>
@@ -265,18 +269,19 @@
         </div>
         {% empty %}
         <p>You have no classes today.</p>
+        <a class="empty-link" href="{% url 'class_schedule' %}">See the Weekly Schedule</a>
         {% endfor %}
       </article>
 
       <article class="home-card">
         <div class="card-head">
-          <h3>Your members</h3>
-          <a href="{% url 'my_members' %}">See all</a>
+          <h3>Your Members</h3>
+          <a href="{% url 'my_members' %}">See All</a>
         </div>
         {% for m in members %}
         <div class="row-line">
-          <span class="person"><span class="avatar">{{ m.user.get_full_name|default:m.user.email|slice:":1"|upper }}</span>{{ m.user.get_full_name|default:m.user.email }}</span>
-          <a{% if m.has_plan %} class="link-muted"{% endif %} href="{% url 'member_workout_plans' m.user.pk %}">{% if m.has_plan %}Plan ready{% else %}No plan{% endif %}</a>
+          <span class="person"><span class="avatar">{% if m.user.photo %}<img src="{{ m.user.photo.url }}" alt="">{% else %}{{ m.user.get_full_name|default:m.user.email|slice:":1"|upper }}{% endif %}</span>{{ m.user.get_full_name|default:m.user.email }}</span>
+          <a{% if m.has_plan %} class="link-muted"{% endif %} href="{% url 'member_workout_plans' m.user.pk %}">{% if m.has_plan %}Plan Ready{% else %}No Plan{% endif %}</a>
         </div>
         {% empty %}
         <p>No members are assigned to you yet.</p>
@@ -285,24 +290,26 @@
     </div>
 
     <div class="link-row">
-      <a href="{% url 'class_schedule' %}">Class schedule</a>
-      <a href="{% url 'my_members' %}">My members</a>
+      <span class="link-row-label">Shortcuts</span>
+      <a href="{% url 'class_schedule' %}">Class Schedule</a>
+      <a href="{% url 'my_members' %}">My Members</a>
     </div>
 
     {% elif user.role == "ADMIN" %}
     <div class="stat-strip">
       <div><div class="stat-label">Members</div><div class="stat-number">{{ stats.members }}</div></div>
-      <div><div class="stat-label">Active memberships</div><div class="stat-number">{{ stats.active }}</div></div>
-      <div><div class="stat-label">Ending in 7 days</div><div class="stat-number">{{ stats.ending }}</div></div>
-      <div><div class="stat-label">Revenue this month</div><div class="stat-number">{{ stats.revenue }}</div></div>
+      <div><div class="stat-label">Active Memberships</div><div class="stat-number">{{ stats.active }}</div></div>
+      <div><div class="stat-label">Ending in 7 Days</div><div class="stat-number">{{ stats.ending }}</div></div>
+      <div><div class="stat-label">Revenue This Month</div><div class="stat-number">{{ stats.revenue|floatformat:"-2g" }}<span class="price-cur">EGP</span></div></div>
     </div>
 
     <div class="link-row">
+      <span class="link-row-label">Shortcuts</span>
       <a href="{% url 'user_list' %}">Users</a>
       <a href="{% url 'membership_list' %}">Memberships</a>
       <a href="{% url 'plan_list' %}">Plans</a>
-      <a href="{% url 'promo_code_list' %}">Promo codes ({{ stats.promos }} active)</a>
-      <a href="{% url 'admin_panel' %}">Admin panel</a>
+      <a href="{% url 'promo_code_list' %}">Promo Codes ({{ stats.promos }} Active)</a>
+      <a href="{% url 'admin_panel' %}">Admin Panel</a>
     </div>
     {% endif %}
   </div>

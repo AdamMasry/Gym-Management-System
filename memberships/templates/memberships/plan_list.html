@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Membership plans{% endblock %}
+{% block title %}Membership Plans{% endblock %}
 {% block content %}
-<h1>Membership plans</h1>
-<p class="page-sub">Choose the plan that fits you.</p>
+<h1>Membership Plans</h1>
+<p class="page-sub">{% if user.role == "ADMIN" %}Plans members can subscribe to{% else %}Choose the plan that fits you.{% endif %}</p>
 {% if error %}<div class="form-alert" role="alert">{{ error }}</div>{% endif %}
 {% if user.role == "ADMIN" %}
-<p><a class="btn btn-primary" href="{% url 'plan_create' %}">Add plan</a></p>
+<p><a class="btn btn-primary" href="{% url 'plan_create' %}">Add Plan</a></p>
 {% endif %}
 
 {% if plans %}
@@ -24,15 +24,15 @@
     <tr>
       <td><strong>{{ plan.name }}</strong></td>
       <td>{{ plan.duration_days }} days</td>
-      <td>{{ plan.price }}</td>
+      <td>{{ plan.price|floatformat:"-2g" }}<span class="price-cur">EGP</span></td>
       {% if user.role == "ADMIN" %}
-      <td>{% if plan.is_active %}Active{% else %}Inactive{% endif %}</td>
+      <td>{% if plan.is_active %}<span class="status status-active">Active</span>{% else %}<span class="status status-inactive">Inactive</span>{% endif %}</td>
       <td class="text-end">
         <a class="btn btn-quiet btn-sm" href="{% url 'plan_edit' plan.pk %}">Edit</a>
         <form method="post" action="{% url 'plan_delete' plan.pk %}" class="d-inline m-0"
           onsubmit="return confirm('Delete the plan {{ plan.name|escapejs }}? This cannot be undone.');">
           {% csrf_token %}
-          <button type="submit" class="btn btn-quiet btn-sm">Delete</button>
+          <button type="submit" class="btn btn-quiet btn-sm btn-delete">Delete</button>
         </form>
       </td>
       {% endif %}

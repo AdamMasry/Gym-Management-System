@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Workout plan for {{ member.get_full_name|default:member.email }}{% endblock %}
+{% block title %}Workout Plan for {{ member.get_full_name|default:member.email }}{% endblock %}
 {% block content %}
   <h1>{{ member.get_full_name|default:member.email }}</h1>
   <p class="page-sub">Workout plans. The newest plan is the one the member sees.</p>
-  <p><a class="btn btn-primary" href="{% url 'workout_plan_create' member.pk %}">New plan</a></p>
+  <p><a class="btn btn-primary" href="{% url 'workout_plan_create' member.pk %}">New Plan</a></p>
 
   {% if current %}
-    <h2 class="h5 mt-4">Current plan: {{ current.title }}</h2>
+    <h2 class="h5 mt-4">Current Plan: {{ current.title }}</h2>
     {% if current.notes %}<p>{{ current.notes|linebreaksbr }}</p>{% endif %}
     {% include "training/plan_days.html" %}
     <div class="d-flex gap-2">
@@ -14,7 +14,7 @@
       <form method="post" action="{% url 'workout_plan_delete' current.pk %}" class="m-0"
             onsubmit="return confirm('Delete the plan {{ current.title|escapejs }}?');">
         {% csrf_token %}
-        <button type="submit" class="btn btn-quiet">Delete</button>
+        <button type="submit" class="btn btn-quiet btn-delete">Delete</button>
       </form>
     </div>
   {% else %}
@@ -22,7 +22,7 @@
   {% endif %}
 
   {% if older_plans %}
-    <h2 class="h5 mt-5">Older plans</h2>
+    <h2 class="h5 mt-5">Older Plans</h2>
     <table class="table align-middle">
       <thead>
         <tr><th>Title</th><th>Created</th><th></th></tr>
@@ -38,5 +38,5 @@
       </tbody>
     </table>
   {% endif %}
-  <p class="mt-4"><a href="{% url 'my_members' %}">All my members</a></p>
+  <p class="mt-4"><a href="{% url 'my_members' %}">All My Members</a></p>
 {% endblock %}

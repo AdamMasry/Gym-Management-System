@@ -25,19 +25,19 @@ class MembershipPlanForm(BootstrapFormMixin, forms.ModelForm):
 class SubscribeForm(BootstrapFormMixin, forms.Form):
     plan = forms.ModelChoiceField(
         queryset=MembershipPlan.objects.none(),
-        empty_label="Choose a plan",
-        label="Membership plan",
+        empty_label="Choose a Plan",
+        label="Membership Plan",
     )
 
     payment_method = forms.ChoiceField(
         choices=Payment.PaymentMethod.choices,
-        label="Payment method",
+        label="Payment Method",
     )
 
     promo_code = forms.CharField(
         required=False,
         max_length=40,
-        label="Promo code",
+        label="Promo Code",
         help_text="Optional. Enter a valid promo code to receive a discount.",
         widget=forms.TextInput(
             attrs={
@@ -84,7 +84,7 @@ class SubscribeForm(BootstrapFormMixin, forms.Form):
 class PaymentMethodForm(BootstrapFormMixin, forms.Form):
     payment_method = forms.ChoiceField(
         choices=Payment.PaymentMethod.choices,
-        label="Payment method",
+        label="Payment Method",
     )
 
     def __init__(self, *args, **kwargs):
