@@ -25,6 +25,7 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-dev-only-key')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+ADMIN_URL = os.environ.get('ADMIN_URL', 'control-k7q2x9/')
 
 ALLOWED_HOSTS = [
     host for host in os.environ.get('ALLOWED_HOSTS', '').split(',') if host

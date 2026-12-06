@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Freeze membership{% endblock %}
+{% block title %}Freeze Membership{% endblock %}
 {% block content %}
-<h1>Freeze my membership</h1>
+<h1>Freeze Membership</h1>
 <p class="page-sub">Your membership ends on {{ membership.end_date|date:"M j, Y" }}. Freezing pauses it and moves the end date later by the number of days you freeze.</p>
 <form method="post" novalidate class="form-narrow">
 {% csrf_token %}

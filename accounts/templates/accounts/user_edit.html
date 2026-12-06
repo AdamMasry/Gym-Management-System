@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Edit user{% endblock %}
+{% block title %}Edit User{% endblock %}
 {% block content %}
   <h1>{{ target.get_full_name|default:target.email }}</h1>
   <p class="page-sub">{{ target.email }}</p>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}My trainer profile{% endblock %}
+{% block title %}My Trainer Profile{% endblock %}
 {% block content %}
-  <h1>{% if is_new %}Create your trainer profile{% else %}Edit your trainer profile{% endif %}</h1>
+  <h1>My Trainer Profile</h1>
   <p class="page-sub">Members see this on the trainers page.</p>
   <form method="post" novalidate style="max-width: 560px">
     {% csrf_token %}
