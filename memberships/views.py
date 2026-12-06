@@ -3,13 +3,16 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, ProtectedError
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from accounts.permissions import role_required
 
+from . import checkin
 from .forms import (
     FreezeForm,
     MembershipPlanForm,
@@ -17,7 +20,7 @@ from .forms import (
     PaymentMethodForm,
     PromoCodeForm,
 )
-from .models import Membership, MembershipPlan, Payment, PromoCode
+from .models import CheckIn, Membership, MembershipPlan, Payment, PromoCode
 
 
 @login_required
@@ -389,3 +392,54 @@ def invoice_detail(request, pk):
         "memberships/invoice.html",
         {"payment": payment},
     )
+
+
+@role_required(*checkin.STAFF_ROLES)
+def check_in(request):
+    result = None
+
+    if request.method == "POST":
+        member, error = checkin.find_member(request.POST.get("code", ""))
+
+        if error:
+            result = {"granted": False, "member": None, "reason": error}
+        else:
+            result = checkin.decide(member, request.user)
+
+    recent = CheckIn.objects.filter(
+        checked_at__date=timezone.localdate(),
+    ).select_related("member")[:10]
+
+    return render(
+        request,
+        "memberships/check_in.html",
+        {"result": result, "recent": recent},
+    )
+
+
+@never_cache
+@role_required(User.Role.MEMBER)
+def my_check_in(request):
+    code = checkin.make_code(request.user)
+
+    return render(
+        request,
+        "memberships/my_check_in.html",
+        {"qr_svg": checkin.qr_svg(code)},
+    )
+
+
+@never_cache
+@role_required(User.Role.MEMBER)
+def my_check_in_status(request):
+    since = timezone.now() - checkin.RECENT_WINDOW
+    last = CheckIn.objects.filter(
+        member=request.user,
+        checked_at__gte=since,
+    ).first()
+
+    checked_in_at = None
+    if last:
+        checked_in_at = timezone.localtime(last.checked_at).strftime("%H:%M")
+
+    return JsonResponse({"checked_in_at": checked_in_at})

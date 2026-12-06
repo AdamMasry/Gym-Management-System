@@ -376,3 +376,29 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"Invoice {self.invoice_number} - {self.member}"
+
+
+class CheckIn(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="check_ins",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recorded_check_ins",
+    )
+
+    checked_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-checked_at"]
+
+    def __str__(self):
+        local = timezone.localtime(self.checked_at)
+        return f"{self.member} at {local:%Y-%m-%d %H:%M}"

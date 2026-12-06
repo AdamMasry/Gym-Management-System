@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Check In · Nabd{% endblock %}
+{% block content %}
+<div class="gate">
+  <h1>Check In</h1>
+  <p class="page-sub">Scan a member code, or type their email or member ID</p>
+
+  <div id="ci-result" role="status" aria-live="polite">
+    {% if result %}
+    {% if result.granted %}
+    <section class="beat is-granted">
+      <svg class="beat-line" viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24h250l12-16 14 32 14-40 14 40 12-16h284"/></svg>
+      <p class="beat-verdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Access Granted</p>
+      <p class="beat-name">{{ result.member.get_full_name|default:result.member.email }}</p>
+      <dl class="beat-facts">
+        <div><dt>Plan</dt><dd>{{ result.membership.plan.name }}</dd></div>
+        <div><dt>Ends</dt><dd>{{ result.membership.end_date|date:"M j, Y" }}</dd></div>
+      </dl>
+      <p class="beat-time">Checked in at {{ result.check_in.checked_at|time:"H:i" }}</p>
+      {% if result.freeze_ended %}<p class="beat-note">Freeze ended today, the unused days were taken off the end date</p>{% endif %}
+    </section>
+    {% else %}
+    <section class="beat is-denied">
+      <svg class="beat-line" viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24h600"/></svg>
+      <p class="beat-verdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>Access Denied</p>
+      {% if result.member %}<p class="beat-name">{{ result.member.get_full_name|default:result.member.email }}</p>{% endif %}
+      <p class="beat-reason">{{ result.reason }}</p>
+    </section>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <form method="post" class="gate-form" id="ci-form" autocomplete="off">
+    {% csrf_token %}
+    <label class="visually-hidden" for="ci-code">Code, Email or Member ID</label>
+    <input type="text" id="ci-code" name="code" class="form-control" placeholder="Code, email or member ID" required autofocus>
+    <button type="button" class="btn btn-quiet" id="ci-camera-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><span id="ci-camera-label">Scan with Camera</span></button>
+    <button type="submit" class="btn btn-primary">Check In</button>
+  </form>
+  <div id="ci-camera" class="gate-camera" hidden></div>
+  <p id="ci-camera-msg" class="gate-camera-msg" hidden></p>
+
+  <section class="gate-recent">
+    <h2>Recent Check-Ins</h2>
+    {% if recent %}
+    <div class="gate-recent-list">
+      {% for c in recent %}
+      <div class="row-line"><span>{{ c.member.get_full_name|default:c.member.email }}</span><span>{{ c.checked_at|time:"H:i" }}</span></div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-state">No check-ins today</p>
+    {% endif %}
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  (function () {
+    var form = document.getElementById("ci-form");
+    var input = document.getElementById("ci-code");
+    var panel = document.querySelector("#ci-result .beat");
+    var cameraButton = document.getElementById("ci-camera-btn");
+    var cameraLabel = document.getElementById("ci-camera-label");
+    var cameraBox = document.getElementById("ci-camera");
+    var cameraMessage = document.getElementById("ci-camera-msg");
+    var scanner = null;
+
+    input.focus();
+
+    if (panel) {
+      setTimeout(function () {
+        panel.classList.add("is-leaving");
+        setTimeout(function () {
+          panel.remove();
+          input.focus();
+        }, 300);
+      }, 5000);
+    }
+
+    function showMessage(text) {
+      cameraMessage.textContent = text;
+      cameraMessage.hidden = false;
+    }
+
+    function stopCamera() {
+      var running = scanner;
+      scanner = null;
+      cameraLabel.textContent = "Scan with Camera";
+      if (!running) return Promise.resolve();
+      return running.stop().catch(function () {}).then(function () {
+        try { running.clear(); } catch (e) {}
+        cameraBox.hidden = true;
+      });
+    }
+
+    // Browsers allow the camera only on localhost and on HTTPS pages.
+    cameraButton.addEventListener("click", function () {
+      cameraMessage.hidden = true;
+      if (scanner) {
+        stopCamera();
+        return;
+      }
+      if (!window.Html5Qrcode || !window.isSecureContext) {
+        showMessage("The camera is not available here, type the code, email or member ID instead");
+        return;
+      }
+      cameraBox.hidden = false;
+      cameraLabel.textContent = "Stop Camera";
+      scanner = new Html5Qrcode("ci-camera");
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        function (text) {
+          if (!scanner) return;
+          stopCamera().then(function () {
+            input.value = text;
+            if (form.requestSubmit) {
+              form.requestSubmit();
+            } else {
+              form.submit();
+            }
+          });
+        }
+      ).catch(function () {
+        scanner = null;
+        cameraBox.hidden = true;
+        cameraLabel.textContent = "Scan with Camera";
+        showMessage("The camera could not start, type the code, email or member ID instead");
+      });
+    });
+  })();
+</script>
+{% endblock %}
