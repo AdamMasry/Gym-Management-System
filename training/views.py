@@ -8,13 +8,22 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from memberships.models import Membership
+from memberships.models import CheckIn, Membership
 
 from accounts.models import User
 from accounts.permissions import role_required
 
-from .forms import AssignTrainerForm, ExerciseFormSet, GymClassForm, TrainerProfileForm, WorkoutPlanForm, BookingForm
-from .models import GymClass, TrainerAssignment, TrainerProfile, WorkoutPlan, Booking
+from .forms import (
+    AssignTrainerForm,
+    BookingForm,
+    ExerciseFormSet,
+    GymClassForm,
+    LiftLogForm,
+    TrainerProfileForm,
+    WeightLogForm,
+    WorkoutPlanForm,
+)
+from .models import Booking, GymClass, LiftLog, TrainerAssignment, TrainerProfile, WeightLog, WorkoutPlan
 
 
 @login_required
@@ -514,3 +523,67 @@ def cancel_booking(request, pk):
         )
 
     return redirect("my_bookings")
+
+
+def chart_data(member):
+    weights = [
+        {"date": log.date.isoformat(), "kg": float(log.weight_kg)}
+        for log in member.weight_logs.order_by("date", "id")
+    ]
+    lifts = {}
+    for log in member.lift_logs.order_by("date", "id"):
+        lifts.setdefault(log.exercise, []).append({"date": log.date.isoformat(), "kg": float(log.weight_kg)})
+    return {"weights": weights, "lifts": lifts}
+
+
+@role_required(User.Role.MEMBER)
+def my_progress(request):
+    member = request.user
+    weight_form = WeightLogForm(prefix="weight")
+    lift_form = LiftLogForm(prefix="lift")
+    if request.method == "POST":
+        kind = request.POST.get("kind")
+        if kind == "weight":
+            weight_form = WeightLogForm(request.POST, prefix="weight")
+            form = weight_form
+        else:
+            lift_form = LiftLogForm(request.POST, prefix="lift")
+            form = lift_form
+        if form.is_valid():
+            log = form.save(commit=False)
+            log.member = member
+            log.save()
+            return redirect("my_progress")
+
+    weight_logs = list(member.weight_logs.all())
+    lift_logs = member.lift_logs.all()
+    change = weight_logs[0].weight_kg - weight_logs[-1].weight_kg if len(weight_logs) > 1 else None
+    return render(
+        request,
+        "training/my_progress.html",
+        {
+            "weight_form": weight_form,
+            "lift_form": lift_form,
+            "weight_logs": weight_logs,
+            "lift_logs": lift_logs,
+            "latest_weight": weight_logs[0] if weight_logs else None,
+            "weight_change": change,
+            "exercise_names": sorted({log.exercise for log in lift_logs}),
+            "attendance": CheckIn.objects.filter(member=member).count(),
+            "chart": chart_data(member),
+        },
+    )
+
+
+@require_POST
+@role_required(User.Role.MEMBER)
+def weight_log_delete(request, pk):
+    get_object_or_404(WeightLog, pk=pk, member=request.user).delete()
+    return redirect("my_progress")
+
+
+@require_POST
+@role_required(User.Role.MEMBER)
+def lift_log_delete(request, pk):
+    get_object_or_404(LiftLog, pk=pk, member=request.user).delete()
+    return redirect("my_progress")

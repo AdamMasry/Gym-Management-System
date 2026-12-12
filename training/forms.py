@@ -4,7 +4,7 @@ from django.forms import inlineformset_factory
 from accounts.forms import BootstrapFormMixin
 from accounts.models import User
 
-from .models import GymClass, PlanExercise, TrainerProfile, WorkoutPlan
+from .models import GymClass, LiftLog, PlanExercise, TrainerProfile, WeightLog, WorkoutPlan
 
 
 class UserChoiceField(forms.ModelChoiceField):
@@ -120,3 +120,37 @@ class BookingForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._style_fields()
+
+
+class WeightLogForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = WeightLog
+        fields = ["weight_kg", "date"]
+        labels = {"weight_kg": "Body Weight (kg)"}
+        widgets = {
+            "weight_kg": forms.NumberInput(attrs={"step": "0.1", "min": "20"}),
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+
+
+class LiftLogForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = LiftLog
+        fields = ["exercise", "weight_kg", "date"]
+        labels = {"weight_kg": "Weight (kg)"}
+        widgets = {
+            "exercise": forms.TextInput(attrs={"list": "exercise-names", "placeholder": "Squat"}),
+            "weight_kg": forms.NumberInput(attrs={"step": "0.5", "min": "0.5"}),
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+
+    def clean_exercise(self):
+        return self.cleaned_data["exercise"].strip().title()
