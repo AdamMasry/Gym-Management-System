@@ -40,6 +40,7 @@
       <a href="{% url 'my_membership' %}"{% if current == "my_membership" %} class="is-current" aria-current="page"{% endif %}>My Membership</a>
       <a href="{% url 'my_bookings' %}"{% if current == "my_bookings" %} class="is-current" aria-current="page"{% endif %}>My Bookings</a>
       <a href="{% url 'my_workout_plan' %}"{% if current == "my_workout_plan" %} class="is-current" aria-current="page"{% endif %}>My Workout</a>
+      <a href="{% url 'my_progress' %}"{% if current == "my_progress" %} class="is-current" aria-current="page"{% endif %}>My Progress</a>
       <a href="{% url 'class_schedule' %}"{% if current == "class_schedule" %} class="is-current" aria-current="page"{% endif %}>Classes</a>
       {% elif user.role == "TRAINER" %}
       <a href="{% url 'my_members' %}"{% if current == "my_members" %} class="is-current" aria-current="page"{% endif %}>My Members</a>
@@ -71,6 +72,7 @@
       <a class="btn btn-quiet menu-dup" href="{% url 'my_membership' %}">My Membership</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'my_bookings' %}">My Bookings</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'my_workout_plan' %}">My Workout</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'my_progress' %}">My Progress</a>
       {% endif %}
       {% if user.role == "TRAINER" %}
       <a class="btn btn-quiet menu-dup" href="{% url 'edit_my_profile' %}">My Profile</a>

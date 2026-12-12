@@ -20,4 +20,7 @@ urlpatterns = [
     path("classes/<int:pk>/book/", views.book_class, name="book_class"),
     path("my-bookings/", views.my_bookings, name="my_bookings"),
     path("bookings/<int:pk>/cancel/", views.cancel_booking, name="cancel_booking"),
+    path("progress/", views.my_progress, name="my_progress"),
+    path("progress/weight/<int:pk>/delete/", views.weight_log_delete, name="weight_log_delete"),
+    path("progress/lifts/<int:pk>/delete/", views.lift_log_delete, name="lift_log_delete"),
 ]

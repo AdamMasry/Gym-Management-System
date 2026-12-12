@@ -1,9 +1,12 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
 from accounts.models import User
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.utils import timezone
 
 class TrainerProfile(models.Model):
     user = models.OneToOneField(
@@ -183,3 +186,51 @@ class Booking(models.Model):
             f"{self.member} - {self.gym_class.name} "
             f"({self.class_date})"
         )
+
+
+def not_in_future(value):
+    if value > timezone.localdate():
+        raise ValidationError("The date can't be in the future.")
+
+
+class WeightLog(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weight_logs",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        validators=[MinValueValidator(Decimal("20")), MaxValueValidator(Decimal("400"))],
+    )
+    date = models.DateField(default=timezone.localdate, validators=[not_in_future])
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.member}: {self.weight_kg} kg on {self.date}"
+
+
+class LiftLog(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="lift_logs",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    exercise = models.CharField(max_length=100)
+    weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        validators=[MinValueValidator(Decimal("0.5")), MaxValueValidator(Decimal("700"))],
+    )
+    date = models.DateField(default=timezone.localdate, validators=[not_in_future])
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.member}: {self.exercise} {self.weight_kg} kg on {self.date}"
