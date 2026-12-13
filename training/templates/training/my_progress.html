@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}My Progress{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  <div class="log-head">
+    <h1>My Progress</h1>
+    <dl class="log-facts">
+      <div><dt>Current Weight</dt><dd>{% if latest_weight %}{{ latest_weight.weight_kg }} kg{% else %}-{% endif %}</dd></div>
+      <div><dt>Since First Entry</dt><dd>{% if weight_change is not None %}{% if weight_change > 0 %}+{% endif %}{{ weight_change }} kg{% else %}-{% endif %}</dd></div>
+      <div><dt>Gym Visits</dt><dd>{{ attendance }}</dd></div>
+    </dl>
+  </div>
+
+  <div class="log-layout">
+    <div class="log-col">
+      <section class="log-card">
+        {% if lifted %}
+          <div class="log-top">
+            <h2>Latest Lift</h2>
+            <select id="lift-exercise" class="form-select" aria-label="Chart For">
+              {% for lift in lifted %}<option>{{ lift.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="log-latest">
+            <div>
+              <div class="log-figure"><span id="lift-kg">{{ lifted.0.kg }}</span><small>kg</small></div>
+              <p class="ex-note" id="lift-change"></p>
+            </div>
+            <div class="load-bar" id="lift-bar" hidden></div>
+          </div>
+          <div class="log-chart"><canvas id="lift-chart" role="img" aria-label="Lift weight over time"></canvas></div>
+        {% else %}
+          <h2>Latest Lift</h2>
+          <p class="ex-note mt-2 mb-0">No lifts yet. Try something like Squat, 80 kg.</p>
+        {% endif %}
+      </section>
+
+      <section class="logbook">
+        <h2 class="h5">Logbook</h2>
+        {% regroup logbook by date as days %}
+        {% for day in days %}
+          <div class="log-day">
+            <time datetime="{{ day.grouper|date:'Y-m-d' }}">{{ day.grouper|date:"M j, Y" }}</time>
+            <div>
+              {% for entry in day.list %}
+                <div class="log-entry">
+                  <span class="ex-thumb{% if entry.is_weight %} is-weight{% endif %}">{% if entry.image %}<img src="{{ entry.image }}" alt="" loading="lazy">{% endif %}</span>
+                  <div>
+                    {% if entry.url %}<a href="{{ entry.url }}">{{ entry.name }}</a>{% else %}<b>{{ entry.name }}</b>{% endif %}
+                    <small>{% if entry.typed_name %}Typed as {{ entry.typed_name }}, added{% else %}Added{% endif %} {% if entry.same_day %}{{ entry.created_at|date:"g:i A" }}{% else %}{{ entry.created_at|date:"M j, g:i A" }}{% endif %}</small>
+                  </div>
+                  <strong>{{ entry.weight_kg }} kg</strong>
+                  <form method="post" action="{{ entry.delete_url }}" onsubmit="return confirm('Delete this entry?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-quiet btn-sm">Delete</button>
+                  </form>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% empty %}
+          <p class="empty-state">Your entries show here, newest date first.</p>
+        {% endfor %}
+      </section>
+    </div>
+
+    <div class="log-col">
+      <section class="log-card log-box" id="log">
+        <div class="log-tabs">
+          <a href="?log=lift#log" data-log-tab="lift"{% if active_form == "lift" %} class="is-on" aria-current="true"{% endif %}>Lift</a>
+          <a href="?log=weight#log" data-log-tab="weight"{% if active_form == "weight" %} class="is-on" aria-current="true"{% endif %}>Body Weight</a>
+        </div>
+        <form method="post" action="{% url 'my_progress' %}" novalidate id="log-lift" data-search-url="{% url 'exercise_search' %}"{% if active_form != "lift" %} hidden{% endif %}>
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="lift">
+          {% include "includes/form_fields.html" with form=lift_form %}
+          <button type="submit" class="btn btn-primary w-100">Add Lift</button>
+        </form>
+        <form method="post" action="{% url 'my_progress' %}" novalidate id="log-weight"{% if active_form != "weight" %} hidden{% endif %}>
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="weight">
+          {% include "includes/form_fields.html" with form=weight_form %}
+          <button type="submit" class="btn btn-primary w-100">Add Weight</button>
+        </form>
+      </section>
+
+      <section class="log-card">
+        <h2>Body Weight</h2>
+        {% if weight_logs %}
+          <p class="ex-note">{{ weight_logs|length }} entr{{ weight_logs|length|pluralize:"y,ies" }}, latest {{ latest_weight.weight_kg }} kg</p>
+          {% if weight_logs|length > 1 %}
+            <div class="log-chart is-small"><canvas id="weight-chart" role="img" aria-label="Body weight over time"></canvas></div>
+          {% endif %}
+        {% else %}
+          <p class="ex-note mb-0">No weight entries yet.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</main>
+{{ chart|json_script:"progress-data" }}
+{{ lifted|json_script:"lifted-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/progress.js' %}"></script>
+{% endblock %}

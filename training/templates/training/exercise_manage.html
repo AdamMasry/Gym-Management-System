@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Exercises{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1>Exercises</h1>
+      <p class="page-sub mb-0">Hidden exercises stay in members' old entries.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a class="btn btn-quiet" href="{% url 'old_lift_names' %}">Old Lift Names</a>
+      <a class="btn btn-primary" href="{% url 'exercise_create' %}">Add Exercise</a>
+    </div>
+  </div>
+  <div class="ex-layout">
+    {% include "training/exercise_rail.html" %}
+    <div>
+      <form method="get" class="ex-tools">
+        {% if muscle %}<input type="hidden" name="muscle" value="{{ muscle }}">{% endif %}
+        <input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Search by name" aria-label="Search by name">
+        <select class="form-select" name="status" aria-label="Status">
+          <option value="">Visible and Hidden</option>
+          <option value="visible"{% if status == "visible" %} selected{% endif %}>Visible</option>
+          <option value="hidden"{% if status == "hidden" %} selected{% endif %}>Hidden</option>
+        </select>
+        <button type="submit" class="btn btn-quiet">Filter</button>
+      </form>
+      {% if page.object_list %}
+        <form method="post" action="{% url 'exercise_visibility' %}{% querystring %}" id="bulk-form">
+          {% csrf_token %}
+          <div class="ex-bulk">
+            <span id="bulk-count">Tick exercises to hide or show them</span>
+            <button type="submit" name="action" value="hide" class="btn btn-quiet btn-sm">Hide</button>
+            <button type="submit" name="action" value="show" class="btn btn-quiet btn-sm">Show</button>
+          </div>
+          <table class="table align-middle">
+            <thead>
+              <tr><th></th><th>Exercise</th><th>Muscle Group</th><th>Equipment</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for exercise in page %}
+                <tr>
+                  <td><input class="form-check-input" type="checkbox" name="ids" value="{{ exercise.pk }}" aria-label="Select {{ exercise.name }}"></td>
+                  <td><a class="ex-name" href="{% url 'exercise_detail' exercise.pk %}">{% include "training/exercise_thumb.html" %}{{ exercise.name }}</a></td>
+                  <td>{{ exercise.get_muscle_group_display }}</td>
+                  <td>{{ exercise.get_equipment_display }}</td>
+                  <td>{% if exercise.is_visible %}<span class="status status-active">Visible</span>{% else %}<span class="status status-inactive">Hidden</span>{% endif %}</td>
+                  <td class="text-end"><a class="btn btn-quiet btn-sm" href="{% url 'exercise_edit' exercise.pk %}">Edit</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </form>
+        {% include "training/exercise_pager.html" %}
+      {% else %}
+        <p class="empty-state">No exercises match this search.</p>
+      {% endif %}
+    </div>
+  </div>
+</main>
+<script>
+  (function () {
+    const form = document.getElementById("bulk-form");
+    if (!form) return;
+    const count = document.getElementById("bulk-count");
+    const start = count.textContent;
+    function update() {
+      const ticked = form.querySelectorAll("[name=ids]:checked").length;
+      count.textContent = ticked ? `${ticked} selected` : start;
+    }
+    form.addEventListener("change", update);
+    update();
+  })();
+</script>
+{% endblock %}

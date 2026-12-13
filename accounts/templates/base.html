@@ -36,13 +36,17 @@
       <a href="{% url 'plan_list' %}"{% if current == "plan_list" %} class="is-current" aria-current="page"{% endif %}>Plans</a>
       <a href="{% url 'promo_code_list' %}"{% if current == "promo_code_list" %} class="is-current" aria-current="page"{% endif %}>Promo Codes</a>
       <a href="{% url 'check_in' %}"{% if current == "check_in" %} class="is-current" aria-current="page"{% endif %}>Check In</a>
+      <a href="{% url 'exercise_list' %}"{% if current == "exercise_list" %} class="is-current" aria-current="page"{% endif %}>Exercises</a>
       {% elif user.role == "MEMBER" %}
       <a href="{% url 'my_membership' %}"{% if current == "my_membership" %} class="is-current" aria-current="page"{% endif %}>My Membership</a>
       <a href="{% url 'my_bookings' %}"{% if current == "my_bookings" %} class="is-current" aria-current="page"{% endif %}>My Bookings</a>
       <a href="{% url 'my_workout_plan' %}"{% if current == "my_workout_plan" %} class="is-current" aria-current="page"{% endif %}>My Workout</a>
+      <a href="{% url 'my_progress' %}"{% if current == "my_progress" %} class="is-current" aria-current="page"{% endif %}>My Progress</a>
+      <a href="{% url 'exercise_list' %}"{% if current == "exercise_list" %} class="is-current" aria-current="page"{% endif %}>Exercises</a>
       <a href="{% url 'class_schedule' %}"{% if current == "class_schedule" %} class="is-current" aria-current="page"{% endif %}>Classes</a>
       {% elif user.role == "TRAINER" %}
       <a href="{% url 'my_members' %}"{% if current == "my_members" %} class="is-current" aria-current="page"{% endif %}>My Members</a>
+      <a href="{% url 'exercise_list' %}"{% if current == "exercise_list" %} class="is-current" aria-current="page"{% endif %}>Exercises</a>
       <a href="{% url 'class_schedule' %}"{% if current == "class_schedule" %} class="is-current" aria-current="page"{% endif %}>Classes</a>
       <a href="{% url 'trainer_list' %}"{% if current == "trainer_list" %} class="is-current" aria-current="page"{% endif %}>Trainers</a>
       <a href="{% url 'edit_my_profile' %}"{% if current == "edit_my_profile" %} class="is-current" aria-current="page"{% endif %}>My Profile</a>
@@ -66,15 +70,19 @@
       <a class="btn btn-quiet menu-dup" href="{% url 'membership_list' %}">Memberships</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'promo_code_list' %}">Promo Codes</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'check_in' %}">Check In</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'exercise_list' %}">Exercises</a>
       {% endif %}
       {% if user.role == "MEMBER" %}
       <a class="btn btn-quiet menu-dup" href="{% url 'my_membership' %}">My Membership</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'my_bookings' %}">My Bookings</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'my_workout_plan' %}">My Workout</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'my_progress' %}">My Progress</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'exercise_list' %}">Exercises</a>
       {% endif %}
       {% if user.role == "TRAINER" %}
       <a class="btn btn-quiet menu-dup" href="{% url 'edit_my_profile' %}">My Profile</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'my_members' %}">My Members</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'exercise_list' %}">Exercises</a>
       {% endif %}
       <a class="btn btn-quiet{% if user.role == 'TRAINER' %} menu-dup{% endif %}" href="{% url 'trainer_list' %}">Trainers</a>
       <a class="btn btn-quiet{% if user.role != 'ADMIN' %} menu-dup{% endif %}" href="{% url 'class_schedule' %}">Classes</a>

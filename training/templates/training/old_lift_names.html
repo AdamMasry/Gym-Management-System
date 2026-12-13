@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Old Lift Names{% endblock %}
+{% block content %}
+  <a class="ex-back" href="{% url 'exercise_list' %}">Back to Exercises</a>
+  <h1>Old Lift Names</h1>
+  <p class="page-sub">Match a typed name to the library so its chart joins up. This changes every member's entries with that name, and each entry keeps its typed name too.</p>
+  {% if error %}<div class="form-alert" role="alert">{{ error }}</div>{% endif %}
+  {% if names %}
+    <datalist id="library-names">{% for name in library_names %}<option value="{{ name }}">{% endfor %}</datalist>
+    <table class="table align-middle">
+      <thead><tr><th>Typed Name</th><th>Entries</th><th>Library Exercise</th></tr></thead>
+      <tbody>
+        {% for item in names %}
+          <tr>
+            <td>{{ item.exercise }}</td>
+            <td>{{ item.entries }}</td>
+            <td>
+              <form method="post" class="d-flex gap-2 m-0">
+                {% csrf_token %}
+                <input type="hidden" name="typed_name" value="{{ item.exercise }}">
+                <input class="form-control" name="library_name" list="library-names" placeholder="Search the library" aria-label="Library exercise for {{ item.exercise }}">
+                <button type="submit" class="btn btn-quiet">Match</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-state">Every lift entry is linked to the library.</p>
+  {% endif %}
+{% endblock %}

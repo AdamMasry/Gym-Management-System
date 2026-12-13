@@ -1,9 +1,14 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
 from accounts.models import User
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db.models.functions import Lower
+from django.templatetags.static import static
+from django.utils import timezone
 
 class TrainerProfile(models.Model):
     user = models.OneToOneField(
@@ -183,3 +188,150 @@ class Booking(models.Model):
             f"{self.member} - {self.gym_class.name} "
             f"({self.class_date})"
         )
+
+
+def not_in_future(value):
+    if value > timezone.localdate():
+        raise ValidationError("The date can't be in the future.")
+
+
+class Exercise(models.Model):
+    class Muscle(models.TextChoices):
+        ABDOMINALS = "abdominals", "Abdominals"
+        ABDUCTORS = "abductors", "Abductors"
+        ADDUCTORS = "adductors", "Adductors"
+        BICEPS = "biceps", "Biceps"
+        CALVES = "calves", "Calves"
+        CHEST = "chest", "Chest"
+        FOREARMS = "forearms", "Forearms"
+        GLUTES = "glutes", "Glutes"
+        HAMSTRINGS = "hamstrings", "Hamstrings"
+        LATS = "lats", "Lats"
+        LOWER_BACK = "lower back", "Lower Back"
+        MIDDLE_BACK = "middle back", "Middle Back"
+        NECK = "neck", "Neck"
+        QUADRICEPS = "quadriceps", "Quadriceps"
+        SHOULDERS = "shoulders", "Shoulders"
+        TRAPS = "traps", "Traps"
+        TRICEPS = "triceps", "Triceps"
+
+    class Equipment(models.TextChoices):
+        BODY_ONLY = "body only", "Body Only"
+        BARBELL = "barbell", "Barbell"
+        DUMBBELL = "dumbbell", "Dumbbell"
+        MACHINE = "machine", "Machine"
+
+    class Level(models.TextChoices):
+        BEGINNER = "beginner", "Beginner"
+        INTERMEDIATE = "intermediate", "Intermediate"
+        EXPERT = "expert", "Expert"
+
+    # The id in Free Exercise DB. Empty for exercises an admin added.
+    source_id = models.CharField(max_length=100, unique=True, null=True, blank=True, editable=False)
+    name = models.CharField(max_length=100)
+    muscle_group = models.CharField(max_length=20, choices=Muscle.choices)
+    secondary_muscles = models.JSONField(default=list, blank=True, editable=False)
+    equipment = models.CharField(max_length=20, choices=Equipment.choices)
+    level = models.CharField(max_length=20, choices=Level.choices)
+    steps = models.TextField(blank=True)
+    is_visible = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                name="unique_exercise_name",
+                violation_error_message="An exercise with this name already exists.",
+            )
+        ]
+
+    @property
+    def step_list(self):
+        return [step.strip() for step in self.steps.splitlines() if step.strip()]
+
+    @property
+    def also_works(self):
+        return ", ".join(muscle.title() for muscle in self.secondary_muscles)
+
+    @property
+    def cover(self):
+        images = list(self.images.all())
+        return images[0] if images else None
+
+    def __str__(self):
+        return self.name
+
+
+class ExerciseImage(models.Model):
+    exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE, related_name="images")
+    # Dataset images are static files. Images an admin adds are uploads.
+    static_path = models.CharField(max_length=200, blank=True)
+    upload = models.ImageField(upload_to="exercises/", blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    @property
+    def url(self):
+        return self.upload.url if self.upload else static(self.static_path)
+
+    def __str__(self):
+        return f"{self.exercise}: image {self.order + 1}"
+
+
+class WeightLog(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weight_logs",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        validators=[MinValueValidator(Decimal("20")), MaxValueValidator(Decimal("400"))],
+    )
+    date = models.DateField(default=timezone.localdate, validators=[not_in_future])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return f"{self.member}: {self.weight_kg} kg on {self.date}"
+
+
+class LiftLog(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="lift_logs",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    exercise = models.CharField(max_length=100)
+    library_exercise = models.ForeignKey(
+        Exercise,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="lift_logs",
+    )
+    weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        validators=[MinValueValidator(Decimal("0.5")), MaxValueValidator(Decimal("700"))],
+    )
+    date = models.DateField(default=timezone.localdate, validators=[not_in_future])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    @property
+    def display_name(self):
+        return self.library_exercise.name if self.library_exercise else self.exercise
+
+    def __str__(self):
+        return f"{self.member}: {self.exercise} {self.weight_kg} kg on {self.date}"
