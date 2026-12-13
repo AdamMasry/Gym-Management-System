@@ -1,0 +1,7 @@
+<nav class="ex-rail" aria-label="Muscle Group">
+  <h2>Muscle Group</h2>
+  <a href="{% querystring muscle=None page=None %}"{% if not muscle %} class="is-on" aria-current="true"{% endif %}>All Muscles<span>{{ total }}</span></a>
+  {% for item in muscles %}
+    <a href="{% querystring muscle=item.value page=None %}"{% if muscle == item.value %} class="is-on" aria-current="true"{% endif %}>{{ item.label }}<span>{{ item.count }}</span></a>
+  {% endfor %}
+</nav>

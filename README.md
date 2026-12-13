@@ -10,9 +10,10 @@ and each account has a role: Admin, Trainer or Member.
 3. Activate it: `venv\Scripts\activate`
 4. Install the packages: `pip install -r requirements.txt`
 5. Set up PostgreSQL 17 (see "Database setup" below), then create the tables: `python manage.py migrate`
-6. Create an admin account: `python manage.py createsuperuser`
-7. Start the server: `python manage.py runserver`
-8. Open http://127.0.0.1:8000
+6. Load the exercise library: `python manage.py load_exercises`
+7. Create an admin account: `python manage.py createsuperuser`
+8. Start the server: `python manage.py runserver`
+9. Open http://127.0.0.1:8000
 
 ## Database setup (PostgreSQL 17)
 
@@ -50,6 +51,18 @@ trainer to each member, and each trainer sees only their own members.
 - `/trainers/me/members/` shows a trainer the members assigned to them.
 - `/trainers/assign/` lets an admin assign a trainer to a member. Assigning a
   new trainer replaces the old one.
+
+## Progress and exercises
+
+Members log their body weight and lifts. A lift can use an exercise from the
+library or a name the member types.
+
+- `/progress/` shows a member their charts and logbook.
+- `/exercises/` lists the library. Any logged-in user can browse it. Only admins can add, edit or hide exercises.
+- `/exercises/old-names/` lets an admin match typed lift names to the library.
+
+`python manage.py load_exercises` is safe to run again. It skips exercises that
+are already there, so admin changes stay.
 
 ## Membership plans
 
@@ -93,3 +106,4 @@ The final amount and discount are saved with the payment and shown on the invoic
 ## Credits
 
 Photos from Unsplash.
+Exercise data and images from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), public domain.

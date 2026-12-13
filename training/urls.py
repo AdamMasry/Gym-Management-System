@@ -23,4 +23,11 @@ urlpatterns = [
     path("progress/", views.my_progress, name="my_progress"),
     path("progress/weight/<int:pk>/delete/", views.weight_log_delete, name="weight_log_delete"),
     path("progress/lifts/<int:pk>/delete/", views.lift_log_delete, name="lift_log_delete"),
+    path("exercises/", views.exercise_list, name="exercise_list"),
+    path("exercises/search/", views.exercise_search, name="exercise_search"),
+    path("exercises/new/", views.exercise_create, name="exercise_create"),
+    path("exercises/visibility/", views.exercise_visibility, name="exercise_visibility"),
+    path("exercises/old-names/", views.old_lift_names, name="old_lift_names"),
+    path("exercises/<int:pk>/", views.exercise_detail, name="exercise_detail"),
+    path("exercises/<int:pk>/edit/", views.exercise_edit, name="exercise_edit"),
 ]

@@ -5,7 +5,12 @@ from django.views.decorators.http import require_POST
 from datetime import datetime, timedelta
 
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Count
+from django.db.models.functions import Length
+from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 
 from memberships.models import CheckIn, Membership
@@ -16,6 +21,7 @@ from accounts.permissions import role_required
 from .forms import (
     AssignTrainerForm,
     BookingForm,
+    ExerciseForm,
     ExerciseFormSet,
     GymClassForm,
     LiftLogForm,
@@ -23,7 +29,16 @@ from .forms import (
     WeightLogForm,
     WorkoutPlanForm,
 )
-from .models import Booking, GymClass, LiftLog, TrainerAssignment, TrainerProfile, WeightLog, WorkoutPlan
+from .models import (
+    Booking,
+    Exercise,
+    GymClass,
+    LiftLog,
+    TrainerAssignment,
+    TrainerProfile,
+    WeightLog,
+    WorkoutPlan,
+)
 
 
 @login_required
@@ -531,9 +546,61 @@ def chart_data(member):
         for log in member.weight_logs.order_by("date", "id")
     ]
     lifts = {}
-    for log in member.lift_logs.order_by("date", "id"):
-        lifts.setdefault(log.exercise, []).append({"date": log.date.isoformat(), "kg": float(log.weight_kg)})
+    for log in member.lift_logs.select_related("library_exercise").order_by("date", "id"):
+        lifts.setdefault(log.display_name, []).append({"date": log.date.isoformat(), "kg": float(log.weight_kg)})
     return {"weights": weights, "lifts": lifts}
+
+
+def lifted_exercises(lift_logs):
+    # One row per exercise with its latest weight, newest first.
+    lifted = {}
+    for log in lift_logs:
+        exercise = log.library_exercise
+        if log.display_name in lifted:
+            continue
+        cover = exercise.cover if exercise else None
+        lifted[log.display_name] = {
+            "name": log.display_name,
+            "kg": str(log.weight_kg),
+            "detail": exercise_detail_line(exercise) if exercise else "My own name",
+            "image": cover.url if cover else "",
+            "barbell": bool(exercise and exercise.equipment == Exercise.Equipment.BARBELL),
+            "can_pick": exercise is None or exercise.is_visible,
+        }
+    return list(lifted.values())
+
+
+def logbook_entries(weight_logs, lift_logs):
+    entries = []
+    for log in weight_logs:
+        entries.append(
+            {
+                "name": "Body Weight",
+                "is_weight": True,
+                "weight_kg": log.weight_kg,
+                "date": log.date,
+                "created_at": log.created_at,
+                "delete_url": reverse("weight_log_delete", args=[log.pk]),
+            }
+        )
+    for log in lift_logs:
+        exercise = log.library_exercise
+        cover = exercise.cover if exercise else None
+        entries.append(
+            {
+                "name": log.display_name,
+                "typed_name": log.exercise if log.exercise != log.display_name else "",
+                "url": reverse("exercise_detail", args=[exercise.pk]) if exercise and exercise.is_visible else "",
+                "image": cover.url if cover else "",
+                "weight_kg": log.weight_kg,
+                "date": log.date,
+                "created_at": log.created_at,
+                "delete_url": reverse("lift_log_delete", args=[log.pk]),
+            }
+        )
+    for entry in entries:
+        entry["same_day"] = timezone.localdate(entry["created_at"]) == entry["date"]
+    return sorted(entries, key=lambda entry: (entry["date"], entry["created_at"]), reverse=True)
 
 
 @role_required(User.Role.MEMBER)
@@ -541,8 +608,10 @@ def my_progress(request):
     member = request.user
     weight_form = WeightLogForm(prefix="weight")
     lift_form = LiftLogForm(prefix="lift")
+    active_form = "weight" if request.GET.get("log") == "weight" else "lift"
     if request.method == "POST":
         kind = request.POST.get("kind")
+        active_form = "weight" if kind == "weight" else "lift"
         if kind == "weight":
             weight_form = WeightLogForm(request.POST, prefix="weight")
             form = weight_form
@@ -556,7 +625,7 @@ def my_progress(request):
             return redirect("my_progress")
 
     weight_logs = list(member.weight_logs.all())
-    lift_logs = member.lift_logs.all()
+    lift_logs = list(member.lift_logs.select_related("library_exercise").prefetch_related("library_exercise__images"))
     change = weight_logs[0].weight_kg - weight_logs[-1].weight_kg if len(weight_logs) > 1 else None
     return render(
         request,
@@ -564,11 +633,12 @@ def my_progress(request):
         {
             "weight_form": weight_form,
             "lift_form": lift_form,
+            "active_form": active_form,
             "weight_logs": weight_logs,
-            "lift_logs": lift_logs,
+            "logbook": logbook_entries(weight_logs, lift_logs),
+            "lifted": lifted_exercises(lift_logs),
             "latest_weight": weight_logs[0] if weight_logs else None,
             "weight_change": change,
-            "exercise_names": sorted({log.exercise for log in lift_logs}),
             "attendance": CheckIn.objects.filter(member=member).count(),
             "chart": chart_data(member),
         },
@@ -587,3 +657,152 @@ def weight_log_delete(request, pk):
 def lift_log_delete(request, pk):
     get_object_or_404(LiftLog, pk=pk, member=request.user).delete()
     return redirect("my_progress")
+
+
+def exercise_detail_line(exercise):
+    return f"{exercise.get_muscle_group_display()}, {exercise.get_equipment_display()}"
+
+
+def library_for(user):
+    # Only admins see hidden exercises.
+    if user.role == User.Role.ADMIN:
+        return Exercise.objects.all()
+    return Exercise.objects.filter(is_visible=True)
+
+
+def search_by_name(exercises, query):
+    for word in query.split():
+        exercises = exercises.filter(name__icontains=word)
+    return exercises
+
+
+@login_required
+def exercise_list(request):
+    is_admin = request.user.role == User.Role.ADMIN
+    library = library_for(request.user)
+    counts = dict(library.order_by().values_list("muscle_group").annotate(Count("id")))
+    muscles = [
+        {"value": value, "label": label, "count": counts[value]}
+        for value, label in Exercise.Muscle.choices
+        if value in counts
+    ]
+
+    query = request.GET.get("q", "").strip()
+    muscle = request.GET.get("muscle", "")
+    equipment = request.GET.get("equipment", "")
+    status = request.GET.get("status", "")
+    exercises = search_by_name(library.prefetch_related("images"), query)
+    if muscle:
+        exercises = exercises.filter(muscle_group=muscle)
+    if equipment:
+        exercises = exercises.filter(equipment=equipment)
+    if is_admin and status in ("visible", "hidden"):
+        exercises = exercises.filter(is_visible=status == "visible")
+
+    return render(
+        request,
+        "training/exercise_manage.html" if is_admin else "training/exercise_list.html",
+        {
+            "page": Paginator(exercises, 24).get_page(request.GET.get("page")),
+            "total": sum(counts.values()),
+            "muscles": muscles,
+            "muscle": muscle,
+            "query": query,
+            "equipment": equipment,
+            "equipment_choices": Exercise.Equipment.choices,
+            "status": status,
+        },
+    )
+
+
+@login_required
+def exercise_detail(request, pk):
+    exercise = get_object_or_404(library_for(request.user).prefetch_related("images"), pk=pk)
+    context = {"exercise": exercise, "images": list(exercise.images.all())}
+    if request.user.role == User.Role.MEMBER:
+        context["lift_form"] = LiftLogForm(prefix="lift")
+        context["last_lift"] = request.user.lift_logs.filter(library_exercise=exercise).first()
+    return render(request, "training/exercise_detail.html", context)
+
+
+@role_required(User.Role.MEMBER)
+def exercise_search(request):
+    query = request.GET.get("q", "").strip()
+    if not query:
+        return JsonResponse({"results": []})
+    exercises = search_by_name(library_for(request.user), query).prefetch_related("images")
+    results = []
+    for exercise in exercises.order_by(Length("name"), "name")[:8]:
+        cover = exercise.cover
+        results.append(
+            {
+                "name": exercise.name,
+                "detail": exercise_detail_line(exercise),
+                "image": cover.url if cover else "",
+            }
+        )
+    return JsonResponse({"results": results})
+
+
+def save_exercise_form(request, exercise):
+    form = ExerciseForm(request.POST or None, request.FILES or None, instance=exercise)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            saved = form.save()
+            remove_ids = [pk for pk in request.POST.getlist("remove_images") if pk.isdecimal()]
+            form.save_images(saved, remove_ids)
+        return redirect("exercise_detail", pk=saved.pk)
+    is_new = exercise is None
+    return render(
+        request,
+        "training/exercise_form.html",
+        {
+            "form": form,
+            "is_new": is_new,
+            "exercise": None if is_new else Exercise.objects.prefetch_related("images").get(pk=exercise.pk),
+            "images": [] if is_new else list(exercise.images.all()),
+        },
+    )
+
+
+@role_required(User.Role.ADMIN)
+def exercise_create(request):
+    return save_exercise_form(request, None)
+
+
+@role_required(User.Role.ADMIN)
+def exercise_edit(request, pk):
+    return save_exercise_form(request, get_object_or_404(Exercise, pk=pk))
+
+
+@require_POST
+@role_required(User.Role.ADMIN)
+def exercise_visibility(request):
+    ids = [pk for pk in request.POST.getlist("ids") if pk.isdecimal()]
+    action = request.POST.get("action")
+    if action in ("hide", "show"):
+        Exercise.objects.filter(pk__in=ids).update(is_visible=action == "show")
+    return redirect(f"{reverse('exercise_list')}?{request.GET.urlencode()}")
+
+
+@role_required(User.Role.ADMIN)
+def old_lift_names(request):
+    # Lists the names members typed themselves, so an admin can link them to the library.
+    unlinked = LiftLog.objects.filter(library_exercise=None)
+    error = None
+    if request.method == "POST":
+        library_name = request.POST.get("library_name", "").strip()
+        exercise = Exercise.objects.filter(is_visible=True, name__iexact=library_name).first()
+        if exercise:
+            unlinked.filter(exercise=request.POST.get("typed_name", "")).update(library_exercise=exercise)
+            return redirect("old_lift_names")
+        error = "Pick an exercise from the library list."
+    return render(
+        request,
+        "training/old_lift_names.html",
+        {
+            "names": unlinked.order_by().values("exercise").annotate(entries=Count("id")).order_by("-entries", "exercise"),
+            "library_names": Exercise.objects.filter(is_visible=True).values_list("name", flat=True),
+            "error": error,
+        },
+    )

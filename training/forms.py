@@ -4,7 +4,7 @@ from django.forms import inlineformset_factory
 from accounts.forms import BootstrapFormMixin
 from accounts.models import User
 
-from .models import GymClass, LiftLog, PlanExercise, TrainerProfile, WeightLog, WorkoutPlan
+from .models import Exercise, ExerciseImage, GymClass, LiftLog, PlanExercise, TrainerProfile, WeightLog, WorkoutPlan
 
 
 class UserChoiceField(forms.ModelChoiceField):
@@ -143,14 +143,60 @@ class LiftLogForm(BootstrapFormMixin, forms.ModelForm):
         fields = ["exercise", "weight_kg", "date"]
         labels = {"weight_kg": "Weight (kg)"}
         widgets = {
-            "exercise": forms.TextInput(attrs={"list": "exercise-names", "placeholder": "Squat"}),
+            "exercise": forms.TextInput(attrs={"placeholder": "Squat"}),
             "weight_kg": forms.NumberInput(attrs={"step": "0.5", "min": "0.5"}),
             "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["exercise"].help_text = "Pick one from the library or type your own name."
         self._style_fields()
 
     def clean_exercise(self):
-        return self.cleaned_data["exercise"].strip().title()
+        name = self.cleaned_data["exercise"].strip()
+        match = Exercise.objects.filter(is_visible=True, name__iexact=name).first()
+        self.instance.library_exercise = match
+        return match.name if match else name.title()
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    widget = MultipleFileInput
+
+    def clean(self, data, initial=None):
+        if not data:
+            return []
+        return [super(MultipleImageField, self).clean(item, initial) for item in data]
+
+
+class ExerciseForm(BootstrapFormMixin, forms.ModelForm):
+    new_images = MultipleImageField(label="Add Images", required=False)
+
+    class Meta:
+        model = Exercise
+        fields = ["name", "muscle_group", "equipment", "level", "steps", "is_visible"]
+        labels = {"muscle_group": "Muscle Group", "is_visible": "Visible in the Library"}
+        widgets = {"steps": forms.Textarea(attrs={"rows": 8})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["steps"].help_text = "Write one step on each line."
+        self.fields["new_images"].help_text = "JPG or PNG, in the order of the movement. You can choose more than one."
+        self._style_fields()
+        for name in ("muscle_group", "equipment", "level"):
+            self.fields[name].widget.attrs["class"] = "form-select"
+        self.fields["is_visible"].widget.attrs["class"] = "form-check-input"
+
+    def save_images(self, exercise, remove_ids):
+        for image in exercise.images.filter(pk__in=remove_ids):
+            if image.upload:
+                image.upload.delete(save=False)
+            image.delete()
+        last = exercise.images.last()
+        start = last.order + 1 if last else 0
+        for order, upload in enumerate(self.cleaned_data["new_images"], start):
+            ExerciseImage.objects.create(exercise=exercise, upload=upload, order=order)

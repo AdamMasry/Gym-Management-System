@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load l10n static %}
+{% block title %}{{ exercise.name }}{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  <a class="ex-back" href="{% url 'exercise_list' %}">Back to Exercises</a>
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <h1>{{ exercise.name }}</h1>
+      <p class="page-sub">{{ exercise.get_muscle_group_display }}, {{ exercise.get_equipment_display }}, {{ exercise.get_level_display }}{% if exercise.also_works %}. Also works {{ exercise.also_works }}{% endif %}</p>
+    </div>
+    {% if user.role == "ADMIN" %}
+      <div class="d-flex align-items-center gap-3">
+        {% if not exercise.is_visible %}<span class="status status-inactive">Hidden</span>{% endif %}
+        <a class="btn btn-quiet" href="{% url 'exercise_edit' exercise.pk %}">Edit</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if images or exercise.step_list %}
+    <div class="ex-detail{% if not images %} is-single{% endif %}">
+      {% if images %}
+        <div class="ex-frame" id="ex-frame">
+          {% for image in images %}
+            <img src="{{ image.url }}" alt="{{ exercise.name }}, position {{ forloop.counter }}"{% if not forloop.first %} hidden{% endif %}>
+          {% endfor %}
+          {% if images|length > 1 %}
+            <div class="ex-switch">
+              {% for image in images %}
+                <button type="button" class="btn btn-quiet{% if forloop.first %} is-on{% endif %}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">Position {{ forloop.counter }}</button>
+              {% endfor %}
+              <span>{{ images|length }} images</span>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+      <div>
+        <h2 class="h5">Steps</h2>
+        {% if exercise.step_list %}
+          <ol class="ex-steps">{% for step in exercise.step_list %}<li>{{ step }}</li>{% endfor %}</ol>
+        {% else %}
+          <p class="ex-note">No steps written yet. Ask your trainer to show you this one.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <p class="empty-state">This exercise has no images or steps yet. Ask your trainer to show you the movement.</p>
+  {% endif %}
+
+  {% if lift_form %}
+    <section class="log-card ex-log">
+      {% if last_lift and exercise.equipment == "barbell" %}
+        <div class="load-bar" data-bar-kg="{{ last_lift.weight_kg|unlocalize }}" hidden></div>
+      {% endif %}
+      <div>
+        <h2>Log This Lift</h2>
+        <p class="ex-note">{% if last_lift %}Last time you lifted {{ last_lift.weight_kg }} kg on {{ last_lift.date|date:"M j, Y" }}{% else %}Your first entry for this exercise{% endif %}</p>
+        <form method="post" action="{% url 'my_progress' %}" class="ex-log-form">
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="lift">
+          <input type="hidden" name="lift-exercise" value="{{ exercise.name }}">
+          <div><label class="form-label" for="id_lift-weight_kg">Weight (kg)</label>{{ lift_form.weight_kg }}</div>
+          <div><label class="form-label" for="id_lift-date">Date</label>{{ lift_form.date }}</div>
+          <button type="submit" class="btn btn-primary">Add Lift</button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+</main>
+<script src="{% static 'js/progress.js' %}"></script>
+<script>
+  (function () {
+    const frame = document.getElementById("ex-frame");
+    if (!frame) return;
+    const images = frame.querySelectorAll("img");
+    const buttons = frame.querySelectorAll("button");
+    buttons.forEach((button, index) => {
+      button.addEventListener("click", () => {
+        images.forEach((image, i) => { image.hidden = i !== index; });
+        buttons.forEach((other, i) => {
+          other.classList.toggle("is-on", i === index);
+          other.setAttribute("aria-pressed", i === index ? "true" : "false");
+        });
+      });
+    });
+  })();
+</script>
+{% endblock %}

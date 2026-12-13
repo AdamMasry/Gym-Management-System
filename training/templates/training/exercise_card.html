@@ -1,0 +1,5 @@
+<div class="ex-pair{% if not exercise.cover %} is-empty{% endif %}">
+  {% for image in exercise.images.all|slice:":2" %}<img src="{{ image.url }}" alt="{{ exercise.name }}, position {{ forloop.counter }}" loading="lazy">{% empty %}No images{% endfor %}
+</div>
+<h3>{{ exercise.name }}</h3>
+<p>{{ exercise.get_muscle_group_display }}, {{ exercise.get_equipment_display }}</p>
