@@ -193,26 +193,62 @@ def trainer_context(user, now):
     return context
 
 
+def month_bounds(today):
+    """Midnight on the 1st of this month and of next month, in Cairo time."""
+    start = timezone.make_aware(datetime(today.year, today.month, 1))
+    if today.month == 12:
+        end = timezone.make_aware(datetime(today.year + 1, 1, 1))
+    else:
+        end = timezone.make_aware(datetime(today.year, today.month + 1, 1))
+    return start, end
+
+
+EXPIRING_DAYS = 7
+EXPIRING_ROWS = 10
+
+
 def admin_context(today):
-    revenue = Payment.objects.filter(
-        payment_date__year=today.year,
-        payment_date__month=today.month,
-    ).aggregate(total=Sum("amount"))["total"]
+    month_start, next_month_start = month_bounds(today)
+    payments = Payment.objects.filter(
+        payment_date__gte=month_start,
+        payment_date__lt=next_month_start,
+    ).aggregate(total=Sum("amount"), count=Count("id"))
+
+    memberships = Membership.objects.filter(member__role=User.Role.MEMBER)
+    current = memberships.filter(end_date__gte=today)
+
+    expiring_until = today + timedelta(days=EXPIRING_DAYS)
+    expiring = (
+        memberships.filter(end_date__gte=today, end_date__lte=expiring_until)
+        .select_related("member", "plan")
+        .order_by(
+            "end_date",
+            "member__first_name",
+            "member__last_name",
+            "member__email",
+        )
+    )
+    expiring_rows = list(expiring[:EXPIRING_ROWS])
+    for membership in expiring_rows:
+        membership.days_left = (membership.end_date - today).days
+
     return {
         "stats": {
             "members": User.objects.filter(role=User.Role.MEMBER).count(),
-            "active": Membership.objects.filter(end_date__gte=today)
-            .exclude(frozen_until__gt=today)
-            .count(),
-            "ending": Membership.objects.filter(
-                end_date__gte=today,
-                end_date__lte=today + timedelta(days=7),
+            "active": current.filter(
+                Q(frozen_until__isnull=True) | Q(frozen_until__lte=today)
             ).count(),
-            "revenue": revenue or 0,
+            "frozen": current.filter(frozen_until__gt=today).count(),
+            "ending": expiring.count(),
+            "revenue": payments["total"] or 0,
+            "payments": payments["count"],
             "promos": PromoCode.objects.filter(
                 is_active=True, expiry_date__gte=today
             ).count(),
-        }
+        },
+        "month_start": today.replace(day=1),
+        "expiring": expiring_rows,
+        "expiring_until": expiring_until,
     }
 
 
