@@ -174,6 +174,8 @@ class Booking(models.Model):
         blank=True,
     )
 
+    from_waitlist = models.BooleanField(default=False)
+
     class Meta:
         ordering = ["class_date"]
         constraints = [
@@ -188,6 +190,47 @@ class Booking(models.Model):
             f"{self.member} - {self.gym_class.name} "
             f"({self.class_date})"
         )
+
+
+class WaitlistEntry(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="waitlist_entries",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    gym_class = models.ForeignKey(
+        GymClass,
+        on_delete=models.CASCADE,
+        related_name="waitlist_entries",
+    )
+    class_date = models.DateField()
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        # First come, first served. The id decides when two times are equal.
+        ordering = ["joined_at", "id"]
+        verbose_name_plural = "waitlist entries"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["member", "gym_class", "class_date"],
+                name="unique_member_class_waitlist",
+            )
+        ]
+
+    @property
+    def place(self):
+        """The place in line, starting at 1."""
+        is_ahead = models.Q(joined_at__lt=self.joined_at) | models.Q(
+            joined_at=self.joined_at, pk__lt=self.pk
+        )
+        ahead = WaitlistEntry.objects.filter(
+            is_ahead, gym_class=self.gym_class_id, class_date=self.class_date
+        )
+        return ahead.count() + 1
+
+    def __str__(self):
+        return f"{self.member} waits for {self.gym_class.name} ({self.class_date})"
 
 
 def not_in_future(value):

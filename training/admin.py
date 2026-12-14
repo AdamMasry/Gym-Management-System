@@ -7,6 +7,7 @@ from .models import (
     PlanExercise,
     TrainerAssignment,
     TrainerProfile,
+    WaitlistEntry,
     WeightLog,
     WorkoutPlan,
 )
@@ -60,3 +61,10 @@ class LiftLogAdmin(admin.ModelAdmin):
     list_display = ["member", "exercise", "library_exercise", "weight_kg", "date", "created_at"]
     search_fields = ["member__email", "exercise"]
     autocomplete_fields = ["library_exercise"]
+
+
+@admin.register(WaitlistEntry)
+class WaitlistEntryAdmin(admin.ModelAdmin):
+    list_display = ["gym_class", "class_date", "member", "joined_at"]
+    list_filter = ["class_date"]
+    search_fields = ["member__email", "gym_class__name"]
