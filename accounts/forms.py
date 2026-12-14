@@ -12,7 +12,17 @@ class BootstrapFormMixin:
             field.widget.attrs["class"] = "form-control"
 
 
-class SignUpForm(BootstrapFormMixin, UserCreationForm):
+class UniqueEmailMixin:
+    """Rejects an email that is already used, even if only the upper and lower case letters differ."""
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValidationError(User._meta.get_field("email").error_messages["unique"])
+        return email
+
+
+class SignUpForm(UniqueEmailMixin, BootstrapFormMixin, UserCreationForm):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "email", "phone"]
@@ -70,7 +80,7 @@ class AdminUserForm(BootstrapFormMixin, forms.ModelForm):
                 raise ValidationError("You cannot deactivate your own account.")
         return cleaned
     
-class UserCreateForm(BootstrapFormMixin, UserCreationForm):
+class UserCreateForm(UniqueEmailMixin, BootstrapFormMixin, UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ["email", "first_name", "last_name", "phone", "role"]
