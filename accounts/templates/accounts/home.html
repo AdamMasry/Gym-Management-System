@@ -298,11 +298,54 @@
 
     {% elif user.role == "ADMIN" %}
     <div class="stat-strip">
-      <div><div class="stat-label">Members</div><div class="stat-number">{{ stats.members }}</div></div>
-      <div><div class="stat-label">Active Memberships</div><div class="stat-number">{{ stats.active }}</div></div>
-      <div><div class="stat-label">Ending in 7 Days</div><div class="stat-number">{{ stats.ending }}</div></div>
-      <div><div class="stat-label">Revenue This Month</div><div class="stat-number">{{ stats.revenue|floatformat:"-2g" }}<span class="price-cur">EGP</span></div></div>
+      <div>
+        <div class="stat-label">Revenue This Month</div>
+        <div class="stat-number">{{ stats.revenue|floatformat:"-2g" }}<span class="price-cur">EGP</span></div>
+        <div class="stat-note">{% if stats.payments %}{{ stats.payments }} payment{{ stats.payments|pluralize }} since {{ month_start|date:"M j" }}{% else %}No payments since {{ month_start|date:"M j" }}{% endif %}</div>
+      </div>
+      <div>
+        <div class="stat-label">Active Members</div>
+        <div class="stat-number">{{ stats.active }}</div>
+        <div class="stat-note">{% if stats.frozen %}Plus {{ stats.frozen }} frozen{% else %}None frozen{% endif %}</div>
+      </div>
+      <div>
+        <div class="stat-label">Ending in 7 Days</div>
+        <div class="stat-number">{{ stats.ending }}</div>
+        <div class="stat-note">Today to {{ expiring_until|date:"M j" }}</div>
+      </div>
+      <div>
+        <div class="stat-label">Members</div>
+        <div class="stat-number">{{ stats.members }}</div>
+        <div class="stat-note">All member accounts</div>
+      </div>
     </div>
+
+    <article class="home-card due">
+      <div class="card-head">
+        <h3>Ending in the Next 7 Days</h3>
+        <a href="{% url 'membership_list' %}">All Memberships</a>
+      </div>
+      {% if expiring %}
+      <div class="due-row due-head">
+        <span>Member</span><span>Plan</span><span>Ends</span><span></span><span>Status</span>
+      </div>
+      {% for m in expiring %}
+      <div class="due-row">
+        <span class="person"><span class="avatar">{% if m.member.photo %}<img src="{{ m.member.photo.url }}" alt="">{% else %}{{ m.member.get_full_name|default:m.member.email|slice:":1"|upper }}{% endif %}</span>{{ m.member.get_full_name|default:m.member.email }}</span>
+        <span class="due-plan">{{ m.plan.name }}</span>
+        <span class="due-date">{{ m.end_date|date:"D, M j" }}</span>
+        <span class="due-when">{% if m.days_left == 0 %}Today{% elif m.days_left == 1 %}Tomorrow{% else %}In {{ m.days_left }} days{% endif %}</span>
+        <span class="status status-{{ m.status|lower }}">{{ m.status_label }}</span>
+        <span class="due-sub">{{ m.plan.name }} &middot; {{ m.end_date|date:"D, M j" }}</span>
+      </div>
+      {% endfor %}
+      {% if stats.ending > expiring|length %}
+      <a class="empty-link" href="{% url 'membership_list' %}">See All {{ stats.ending }}</a>
+      {% endif %}
+      {% else %}
+      <p>No memberships end between today and {{ expiring_until|date:"F j" }}.</p>
+      {% endif %}
+    </article>
 
     <div class="link-row">
       <span class="link-row-label">Shortcuts</span>
