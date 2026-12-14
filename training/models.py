@@ -176,6 +176,21 @@ class Booking(models.Model):
 
     from_waitlist = models.BooleanField(default=False)
 
+    class Meta:
+        ordering = ["class_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["member", "gym_class", "class_date"],
+                name="unique_member_class_booking",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.member} - {self.gym_class.name} "
+            f"({self.class_date})"
+        )
+
 
 class WaitlistEntry(models.Model):
     member = models.ForeignKey(
@@ -216,21 +231,6 @@ class WaitlistEntry(models.Model):
 
     def __str__(self):
         return f"{self.member} waits for {self.gym_class.name} ({self.class_date})"
-
-    class Meta:
-        ordering = ["class_date"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["member", "gym_class", "class_date"],
-                name="unique_member_class_booking",
-            )
-        ]
-
-    def __str__(self):
-        return (
-            f"{self.member} - {self.gym_class.name} "
-            f"({self.class_date})"
-        )
 
 
 def not_in_future(value):
