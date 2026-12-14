@@ -17,6 +17,72 @@
     </div>
 {% endif %}
 
+{% if waitlist %}
+
+    <h2 class="h5 mb-3">Waitlist</h2>
+
+    <div class="list-group mb-4">
+
+        {% for entry in waitlist %}
+
+            <div class="list-group-item">
+
+                <div class="d-flex justify-content-between
+                            align-items-start flex-wrap gap-3">
+
+                    <div>
+
+                        <h5>{{ entry.gym_class.name }}</h5>
+
+                        <p class="mb-1">
+                            <strong>Date:</strong>
+                            {{ entry.class_date|date:"M d, Y" }}
+                        </p>
+
+                        <p class="mb-1">
+                            <strong>Time:</strong>
+                            {{ entry.gym_class.class_time|time:"H:i" }}
+                        </p>
+
+                        <p class="mb-1">
+                            <strong>Trainer:</strong>
+                            {{ entry.gym_class.trainer.get_full_name|default:entry.gym_class.trainer.email }}
+                        </p>
+
+                        <p class="mb-0">
+                            <strong>Status:</strong>
+                            <span class="role-tag">Number {{ entry.place }} in line</span>
+                        </p>
+
+                    </div>
+
+                    <form method="post"
+                          action="{% url 'leave_waitlist' entry.pk %}">
+
+                        {% csrf_token %}
+
+                        <button type="submit"
+                                class="btn btn-quiet"
+                                onclick="return confirm('Leave this waitlist? You will lose your place in line.');">
+
+                            Leave Waitlist
+
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+    <h2 class="h5 mb-3">Bookings</h2>
+
+{% endif %}
+
 {% if bookings %}
 
     <div class="list-group">
@@ -56,6 +122,10 @@
                                 <span class="role-tag">Cancelled</span>
                             {% endif %}
                         </p>
+
+                        {% if booking.from_waitlist and booking.status == "BOOKED" %}
+                            <span class="status status-active small mt-2">You got this spot from the waitlist</span>
+                        {% endif %}
 
                     </div>
 

@@ -119,6 +119,7 @@
         <p class="dash-eyebrow">Your Next Class</p>
         <div class="big-title">{{ next_class.booking.gym_class.name }}</div>
         <p>{{ next_class.booking.class_date|date:"l, M j" }} at {{ next_class.booking.gym_class.class_time|time:"H:i" }} &middot; {{ next_class.booking.gym_class.duration_minutes }} min &middot; Coach {{ next_class.booking.gym_class.trainer.get_full_name|default:next_class.booking.gym_class.trainer.email }}</p>
+        {% if next_class.booking.from_waitlist %}<span class="status status-active small">You got this spot from the waitlist</span>{% endif %}
         <div class="card-actions">
           <a class="btn btn-primary" href="{% url 'my_bookings' %}">My Bookings</a>
           <span>{{ next_class.when }} &middot; {{ next_class.spots_left }} spot{{ next_class.spots_left|pluralize }} left</span>

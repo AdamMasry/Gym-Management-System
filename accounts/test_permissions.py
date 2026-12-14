@@ -17,6 +17,7 @@ from training.models import (
     LiftLog,
     TrainerAssignment,
     TrainerProfile,
+    WaitlistEntry,
     WeightLog,
     WorkoutPlan,
 )
@@ -107,6 +108,18 @@ class PageAccessTests(TestCase):
             capacity=10,
         )
         booking = Booking.objects.create(member=cls.member, gym_class=gym_class, class_date=next_week)
+        full_class = GymClass.objects.create(
+            trainer=cls.trainer,
+            name="Evening Boxing",
+            day=gym_class.day,
+            class_time=time(18, 0),
+            duration_minutes=60,
+            capacity=1,
+        )
+        Booking.objects.create(member=cls.other_member, gym_class=full_class, class_date=next_week)
+        waitlist_entry = WaitlistEntry.objects.create(
+            member=cls.member, gym_class=full_class, class_date=next_week + timedelta(days=7)
+        )
         workout = WorkoutPlan.objects.create(member=cls.member, trainer=cls.trainer, title="Push Day")
         old_workout = WorkoutPlan.objects.create(member=cls.member, trainer=cls.trainer, title="Old Plan")
         exercise = Exercise.objects.create(
@@ -168,6 +181,8 @@ class PageAccessTests(TestCase):
             ("book_class", [gym_class.pk], None),
             ("my_bookings", [], None),
             ("cancel_booking", [booking.pk], {}),
+            ("join_waitlist", [full_class.pk], {"class_date": next_week.isoformat()}),
+            ("leave_waitlist", [waitlist_entry.pk], {}),
             ("my_progress", [], None),
             ("weight_log_delete", [weight_log.pk], {}),
             ("lift_log_delete", [lift_log.pk], {}),

@@ -16,8 +16,8 @@
     <h4>{{ gym_class.name }}</h4>
 
     <p>
-        <strong>Day:</strong>
-        {{ gym_class.get_day_display }}
+        <strong>Date:</strong>
+        {{ class_date|date:"l, M j" }}
     </p>
 
     <p>
@@ -45,7 +45,7 @@
 
 {% if remaining_spots > 0 %}
 
-    <form method="post" style="max-width: 560px">
+    <form method="post" action="{% url 'book_class' gym_class.pk %}" style="max-width: 560px">
 
         {% csrf_token %}
 
@@ -64,14 +64,69 @@
 
 {% else %}
 
-    <p class="empty-state">
-        This class is currently full.
-    </p>
+    <div class="card p-4 mb-4">
 
-    <a href="{% url 'class_schedule' %}"
-       class="btn btn-quiet">
-        Back to Schedule
-    </a>
+        <h4>Full on {{ class_date|date:"l, M j" }}</h4>
+
+        {% if already_booked %}
+
+            <p class="mb-0">You have a spot in this class.</p>
+
+        {% elif my_entry %}
+
+            <p>
+                You are number {{ my_entry.place }} in line.
+                When someone cancels, the first member in line gets the spot.
+            </p>
+
+            <div>
+                <a href="{% url 'my_bookings' %}" class="btn btn-quiet">
+                    My Bookings
+                </a>
+            </div>
+
+        {% else %}
+
+            <p>
+                {% if waiting_count %}{{ waiting_count }} member{{ waiting_count|pluralize }} {{ waiting_count|pluralize:"is,are" }} waiting.{% else %}Nobody is waiting yet.{% endif %}
+                You would be number {{ next_place }} in line.
+                When someone cancels, the first member in line gets the spot.
+            </p>
+
+            <form method="post" action="{% url 'join_waitlist' gym_class.pk %}">
+
+                {% csrf_token %}
+
+                <input type="hidden" name="class_date" value="{{ class_date|date:'Y-m-d' }}">
+
+                <button type="submit" class="btn btn-primary">
+                    Join Waitlist
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    </div>
+
+    <h2 class="h5 mb-3">Book Another Date</h2>
+
+    <form method="post" action="{% url 'book_class' gym_class.pk %}" style="max-width: 560px">
+
+        {% csrf_token %}
+
+        {% include "includes/form_fields.html" %}
+
+        <button type="submit" class="btn btn-quiet">
+            Book This Date
+        </button>
+
+        <a href="{% url 'class_schedule' %}"
+           class="btn btn-quiet">
+            Back
+        </a>
+
+    </form>
 
 {% endif %}
 
