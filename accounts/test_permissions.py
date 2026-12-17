@@ -175,6 +175,7 @@ class PageAccessTests(TestCase):
             ("workout_plan_create", [cls.member.pk], None),
             ("workout_plan_edit", [workout.pk], None),
             ("workout_plan_delete", [old_workout.pk], {}),
+            ("member_messages", [cls.member.pk], None),
         ]
         cls.member_pages = [
             ("my_workout_plan", [], None),
@@ -184,6 +185,7 @@ class PageAccessTests(TestCase):
             ("join_waitlist", [full_class.pk], {"class_date": next_week.isoformat()}),
             ("leave_waitlist", [waitlist_entry.pk], {}),
             ("my_progress", [], None),
+            ("my_messages", [], None),
             ("weight_log_delete", [weight_log.pk], {}),
             ("lift_log_delete", [lift_log.pk], {}),
             ("exercise_search", [], None),
@@ -280,6 +282,7 @@ class PageAccessTests(TestCase):
             (self.other_trainer, "member_workout_plans"),
             (self.other_trainer, "workout_plan_create"),
             (self.other_trainer, "workout_plan_edit"),
+            (self.other_trainer, "member_messages"),
             (self.other_member, "invoice_detail"),
         ]
         for user, name in checks:

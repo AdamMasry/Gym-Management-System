@@ -378,3 +378,33 @@ class LiftLog(models.Model):
 
     def __str__(self):
         return f"{self.member}: {self.exercise} {self.weight_kg} kg on {self.date}"
+
+
+class Message(models.Model):
+    # A conversation is always between one member and the trainer assigned to them.
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="trainer_messages",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    trainer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="member_messages",
+        limit_choices_to={"role": User.Role.TRAINER},
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_messages",
+    )
+    body = models.TextField(max_length=1000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["sent_at", "id"]
+
+    def __str__(self):
+        return f"{self.sender} -> {self.member if self.sender_id == self.trainer_id else self.trainer}"

@@ -4,7 +4,17 @@ from django.forms import inlineformset_factory
 from accounts.forms import BootstrapFormMixin
 from accounts.models import User
 
-from .models import Exercise, ExerciseImage, GymClass, LiftLog, PlanExercise, TrainerProfile, WeightLog, WorkoutPlan
+from .models import (
+    Exercise,
+    ExerciseImage,
+    GymClass,
+    LiftLog,
+    Message,
+    PlanExercise,
+    TrainerProfile,
+    WeightLog,
+    WorkoutPlan,
+)
 
 
 class UserChoiceField(forms.ModelChoiceField):
@@ -200,3 +210,17 @@ class ExerciseForm(BootstrapFormMixin, forms.ModelForm):
         start = last.order + 1 if last else 0
         for order, upload in enumerate(self.cleaned_data["new_images"], start):
             ExerciseImage.objects.create(exercise=exercise, upload=upload, order=order)
+
+
+class MessageForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = Message
+        fields = ["body"]
+        labels = {"body": "Message"}
+        widgets = {
+            "body": forms.Textarea(attrs={"rows": 3, "maxlength": 1000, "placeholder": "Write a message..."}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
