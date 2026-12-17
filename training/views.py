@@ -25,6 +25,7 @@ from .forms import (
     ExerciseFormSet,
     GymClassForm,
     LiftLogForm,
+    MessageForm,
     TrainerProfileForm,
     WeightLogForm,
     WorkoutPlanForm,
@@ -34,6 +35,7 @@ from .models import (
     Exercise,
     GymClass,
     LiftLog,
+    Message,
     TrainerAssignment,
     TrainerProfile,
     WaitlistEntry,
@@ -71,11 +73,19 @@ def edit_my_profile(request):
 
 @role_required(User.Role.TRAINER)
 def my_members(request):
-    assignments = (
+    assignments = list(
         request.user.assigned_members.filter(member__is_active=True)
         .select_related("member")
         .order_by("member__first_name")
     )
+    unread = dict(
+        Message.objects.filter(trainer=request.user, read_at__isnull=True)
+        .exclude(sender=request.user)
+        .values_list("member")
+        .annotate(count=Count("id"))
+    )
+    for assignment in assignments:
+        assignment.unread = unread.get(assignment.member_id, 0)
     return render(request, "training/my_members.html", {"assignments": assignments})
 
 
@@ -854,3 +864,37 @@ def old_lift_names(request):
             "error": error,
         },
     )
+
+
+def conversation_page(request, member, trainer):
+    form = MessageForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        message = form.save(commit=False)
+        message.member = member
+        message.trainer = trainer
+        message.sender = request.user
+        message.save()
+        return redirect(request.path)
+
+    chat = Message.objects.filter(member=member, trainer=trainer)
+    chat.filter(read_at__isnull=True).exclude(sender=request.user).update(read_at=timezone.now())
+    other = trainer if request.user == member else member
+    return render(
+        request,
+        "training/messages.html",
+        {"form": form, "chat": chat, "other": other, "member": member},
+    )
+
+
+@role_required(User.Role.MEMBER)
+def my_messages(request):
+    assignment = TrainerAssignment.objects.filter(member=request.user).select_related("trainer").first()
+    if assignment is None:
+        return render(request, "training/messages.html", {"other": None})
+    return conversation_page(request, request.user, assignment.trainer)
+
+
+@role_required(User.Role.TRAINER)
+def member_messages(request, member_id):
+    member = get_my_member(request, member_id)
+    return conversation_page(request, member, request.user)

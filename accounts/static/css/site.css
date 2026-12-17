@@ -838,3 +838,12 @@ h3 { letter-spacing: 0; }
   .due-sub { display: block; grid-column: 1; grid-row: 2; color: var(--gym-muted); font-size: 0.8125rem; }
   .due-row .status { grid-column: 2; grid-row: 2; justify-self: end; }
 }
+/* Trainer and member messages */
+.chat { display: flex; flex-direction: column; gap: 14px; max-width: 720px; margin-bottom: 28px; }
+.chat-msg { align-self: flex-start; max-width: 80%; }
+.chat-msg.is-mine { align-self: flex-end; text-align: right; }
+.chat-bubble { background: var(--gym-surface); border: 1px solid var(--gym-line); border-radius: 14px; padding: 10px 14px; text-align: left; overflow-wrap: anywhere; }
+.chat-msg.is-mine .chat-bubble { background: var(--gym-accent); border-color: var(--gym-accent); color: var(--gym-on-accent); }
+.chat-meta { color: var(--gym-muted); font-size: 0.75rem; margin-top: 4px; }
+.chat-form { max-width: 720px; }
+.unread-badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--gym-accent); color: var(--gym-on-accent); font-size: 0.75rem; font-weight: 600; text-align: center; }

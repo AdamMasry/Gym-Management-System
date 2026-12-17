@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+  {% if user.role == "TRAINER" %}
+    <h1>Messages with {{ other.get_full_name|default:other.email }}</h1>
+    <p class="page-sub"><a href="{% url 'my_members' %}">Back to My Members</a></p>
+  {% else %}
+    <h1>Messages</h1>
+    {% if other %}
+      <p class="page-sub">Chat with your trainer, {{ other.get_full_name|default:other.email }}. Only the two of you can see these messages.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if other %}
+    <div class="chat">
+      {% for message in chat %}
+        <div class="chat-msg{% if message.sender_id == user.pk %} is-mine{% endif %}">
+          <div class="chat-bubble">{{ message.body|linebreaksbr }}</div>
+          <div class="chat-meta">
+            {% if message.sender_id == user.pk %}You{% else %}{{ other.get_full_name|default:other.email }}{% endif %}
+            &middot; {{ message.sent_at|date:"M j, g:i A" }}
+          </div>
+        </div>
+      {% empty %}
+        <p class="empty-state">No messages yet. Send the first one below.</p>
+      {% endfor %}
+    </div>
+
+    <form method="post" class="chat-form" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button type="submit" class="btn btn-primary">Send</button>
+    </form>
+  {% else %}
+    <p class="empty-state">You don't have a trainer yet. Once an admin assigns you one, you can message them here.</p>
+  {% endif %}
+{% endblock %}
