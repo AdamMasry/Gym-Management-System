@@ -5,6 +5,7 @@ from django.utils import timezone
 from memberships.checkin import check_in_by_text
 from memberships.desk import EXPIRING_DAYS, desk_context
 from memberships.models import Membership, MembershipPlan, Payment, PromoCode
+from training.badges import award_badges, badge_board
 from training.models import Booking, GymClass, PlanExercise, TrainerAssignment, WorkoutPlan
 from django.shortcuts import render, redirect
 from django.urls import reverse
@@ -336,7 +337,11 @@ def profile_edit(request):
             return redirect("home")
     else:
         form = ProfileForm(instance=request.user)
-    return render(request, "accounts/profile_edit.html", {"form": form})
+    context = {"form": form}
+    if request.user.role == User.Role.MEMBER:
+        award_badges(request.user)
+        context["board"] = badge_board(request.user)
+    return render(request, "accounts/profile_edit.html", context)
 
 
 @admin_required

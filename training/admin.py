@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    Badge,
     Exercise,
     ExerciseImage,
     LiftLog,
@@ -68,3 +69,10 @@ class WaitlistEntryAdmin(admin.ModelAdmin):
     list_display = ["gym_class", "class_date", "member", "joined_at"]
     list_filter = ["class_date"]
     search_fields = ["member__email", "gym_class__name"]
+
+
+@admin.register(Badge)
+class BadgeAdmin(admin.ModelAdmin):
+    list_display = ["member", "code", "earned_at"]
+    list_filter = ["code"]
+    search_fields = ["member__email"]

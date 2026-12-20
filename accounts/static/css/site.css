@@ -1047,3 +1047,14 @@ h3 { letter-spacing: 0; }
   .cal-day .cal-pulse { height: 20px; }
   .cal-dots { display: flex; }
 }
+
+/* Achievement badges */
+.badge-section { margin-top: 48px; }
+.badge-section .page-sub { margin-bottom: 20px; }
+.badge-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.badge-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px dashed var(--gym-line); border-radius: var(--gym-radius); color: var(--gym-muted); }
+.badge-card.is-earned { border: 1px solid var(--gym-accent); background: var(--gym-surface); color: var(--gym-text); }
+.badge-name { font-weight: 600; }
+.badge-card.is-earned .badge-name { color: var(--gym-accent); }
+.badge-rule { font-size: 0.8125rem; }
+.badge-when { font-size: 0.75rem; color: var(--gym-muted); }
