@@ -31,6 +31,28 @@ ALLOWED_HOSTS = [
     host for host in os.environ.get('ALLOWED_HOSTS', '').split(',') if host
 ]
 
+# Render sets this name by itself on its servers.
+RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+
+CSRF_TRUSTED_ORIGINS = [
+    origin
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin
+]
+if RENDER_HOST:
+    CSRF_TRUSTED_ORIGINS.append('https://' + RENDER_HOST)
+
+# Set HTTPS_ONLY=True on the server only. Tests and local runs leave it off.
+HTTPS_ONLY = os.environ.get('HTTPS_ONLY', 'False') == 'True'
+if HTTPS_ONLY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    if SECRET_KEY == 'django-insecure-dev-only-key':
+        raise ValueError('Set a real SECRET_KEY on the server.')
+
 
 # Application definition
 
@@ -88,6 +110,9 @@ DATABASES = {
         'PASSWORD': os.environ.get('DB_PASSWORD', ''),
         'HOST': os.environ.get('DB_HOST', 'localhost'),
         'PORT': os.environ.get('DB_PORT', '5432'),
+        'OPTIONS': {
+            'sslmode': os.environ.get('DB_SSLMODE', 'prefer'),
+        },
     }
 }
 
