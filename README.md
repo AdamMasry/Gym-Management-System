@@ -2,7 +2,7 @@
 
 A gym management system for members, trainers and admins, built with Django and PostgreSQL.
 
-Live site: LIVE_LINK_HERE
+Live site: (https://gym-management-system-production-6703d0c7.up.railway.app)
 
 ## Contents
 
