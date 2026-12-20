@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import admin_required, role_required, staff_required
 
-from . import checkin, desk
+from . import checkin, desk, payments
 from .forms import (
     FreezeForm,
     MembershipPlanForm,
@@ -168,7 +168,7 @@ def my_membership(request):
         .first()
     )
 
-    payment_form = PaymentMethodForm()
+    payment_form = PaymentMethodForm(methods=payments.member_methods())
     context = {"membership": membership, "payment_form": payment_form}
 
     if membership:
@@ -180,64 +180,28 @@ def my_membership(request):
 @role_required(User.Role.MEMBER)
 def subscribe(request):
     if request.method == "POST":
-        form = SubscribeForm(request.POST)
+        form = SubscribeForm(
+            request.POST,
+            methods=payments.member_methods(),
+        )
 
         if form.is_valid():
             plan = form.cleaned_data["plan"]
             payment_method = form.cleaned_data["payment_method"]
             promo_code_text = form.cleaned_data["promo_code"]
 
-            promo_validation_error = False
-
             try:
                 with transaction.atomic():
-                    promo = None
-                    discount_amount = 0
-
-                    if promo_code_text:
-                        promo_validation_error = True
-                        try:
-                            promo = PromoCode.objects.get(code=promo_code_text)
-                        except PromoCode.DoesNotExist:
-                            raise ValidationError(
-                                "This promo code is no longer available."
-                            )
-
-                        discount_amount = promo.calculate_discount(plan.price)
-
-                        # Atomically reserve one use. This prevents two
-                        # simultaneous checkouts from exceeding max_uses.
-                        updated = PromoCode.objects.filter(
-                            pk=promo.pk,
-                            is_active=True,
-                            expiry_date__gte=timezone.localdate(),
-                            used_count__lt=F("max_uses"),
-                        ).update(used_count=F("used_count") + 1)
-
-                        if updated != 1:
-                            raise ValidationError(
-                                "This promo code is no longer available."
-                            )
-
-                        promo_validation_error = False
-
-                    membership = Membership.subscribe(request.user, plan)
-
-                    payment = Payment(
-                        member=request.user,
-                        membership=membership,
-                        plan=plan,
-                        amount=plan.price - discount_amount,
-                        discount_amount=discount_amount,
-                        promo_code=promo,
-                        payment_method=payment_method,
+                    payments.start_payment(
+                        request.user,
+                        plan,
+                        payment_method,
+                        promo_code=promo_code_text,
                     )
-                    payment.full_clean()
-                    payment.save()
 
             except ValidationError as error:
                 message = error.messages[0]
-                if promo_validation_error:
+                if isinstance(error, payments.PromoCodeError):
                     form.add_error("promo_code", message)
                 else:
                     form.add_error(None, message)
@@ -252,7 +216,7 @@ def subscribe(request):
                 return redirect("my_membership")
 
     else:
-        form = SubscribeForm()
+        form = SubscribeForm(methods=payments.member_methods())
 
     return render(
         request,
@@ -269,7 +233,10 @@ def renew_membership(request):
         member=request.user,
     )
 
-    form = PaymentMethodForm(request.POST)
+    form = PaymentMethodForm(
+        request.POST,
+        methods=payments.member_methods(),
+    )
 
     if not form.is_valid():
         return render(
@@ -284,17 +251,12 @@ def renew_membership(request):
 
     try:
         with transaction.atomic():
-            membership.renew()
-
-            payment = Payment(
-                member=request.user,
-                membership=membership,
-                plan=membership.plan,
-                amount=membership.plan.price,
-                payment_method=form.cleaned_data["payment_method"],
+            payments.start_payment(
+                request.user,
+                membership.plan,
+                form.cleaned_data["payment_method"],
+                renewing=True,
             )
-            payment.full_clean()
-            payment.save()
 
     except ValidationError as error:
         return render(
@@ -388,6 +350,7 @@ def invoice_detail(request, pk):
         ),
         pk=pk,
         member=request.user,
+        status=Payment.Status.PAID,
     )
 
     return render(
@@ -460,7 +423,10 @@ def record_payment(request):
     paid = request.GET.get("paid", "")
     if paid.isdecimal() and len(paid) <= 12:
         context["paid"] = (
-            Payment.objects.filter(pk=int(paid))
+            Payment.objects.filter(
+                pk=int(paid),
+                status=Payment.Status.PAID,
+            )
             .select_related("member", "membership", "plan")
             .first()
         )

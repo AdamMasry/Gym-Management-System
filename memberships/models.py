@@ -274,6 +274,13 @@ class Payment(models.Model):
         CARD = "CARD", "Credit/Debit Card"
         BANK_TRANSFER = "BANK_TRANSFER", "Bank Transfer"
         ONLINE = "ONLINE", "Online Payment"
+        INSTAPAY = "INSTAPAY", "Instapay"
+        EWALLET = "EWALLET", "E-Wallet"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        PAID = "PAID", "Paid"
+        FAILED = "FAILED", "Failed"
 
     member = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -286,6 +293,8 @@ class Payment(models.Model):
         Membership,
         on_delete=models.PROTECT,
         related_name="payments",
+        null=True,
+        blank=True,
     )
 
     plan = models.ForeignKey(
@@ -328,6 +337,22 @@ class Payment(models.Model):
     )
 
     payment_date = models.DateTimeField(default=timezone.now)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PAID,
+    )
+    provider_reference = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_index=True,
+    )
+    review_note = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+    )
 
     class Meta:
         ordering = ["-payment_date"]

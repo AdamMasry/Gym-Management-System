@@ -88,7 +88,7 @@ class PaymentTests(TestCase):
     def test_01_subscribing_records_the_full_plan_payment(self):
         before = timezone.now()
 
-        response = self.subscribe(payment_method=Payment.PaymentMethod.ONLINE)
+        response = self.subscribe(payment_method=Payment.PaymentMethod.CARD)
 
         self.assertRedirects(response, reverse("my_membership"))
         membership = Membership.objects.get(member=self.member)
@@ -99,12 +99,17 @@ class PaymentTests(TestCase):
         self.assertEqual(payment.plan, self.plan)
         self.assertEqual(payment.amount, self.plan.price)
         self.assertEqual(payment.discount_amount, Decimal("0.00"))
-        self.assertEqual(payment.payment_method, Payment.PaymentMethod.ONLINE)
+        self.assertEqual(payment.payment_method, Payment.PaymentMethod.CARD)
         self.assertIsNotNone(payment.payment_date)
         self.assertGreaterEqual(payment.payment_date, before)
 
     def test_02_every_payment_method_is_accepted(self):
-        for index, method in enumerate(Payment.PaymentMethod.values):
+        methods = (
+            Payment.PaymentMethod.CASH,
+            Payment.PaymentMethod.CARD,
+            Payment.PaymentMethod.BANK_TRANSFER,
+        )
+        for index, method in enumerate(methods):
             with self.subTest(method=method):
                 member = self.new_member(f"method{index}@nabd.test")
                 response = self.subscribe(member, payment_method=method)

@@ -213,6 +213,7 @@ def admin_context(today):
     payments = Payment.objects.filter(
         payment_date__gte=month_start,
         payment_date__lt=next_month_start,
+        status=Payment.Status.PAID,
     ).aggregate(total=Sum("amount"), count=Count("id"))
 
     memberships = Membership.objects.filter(member__role=User.Role.MEMBER)
