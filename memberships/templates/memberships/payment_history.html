@@ -16,6 +16,7 @@
             <th>Amount</th>
             <th>Payment Method</th>
             <th>Date</th>
+            <th>Status</th>
             <th></th>
           </tr>
         </thead>
@@ -28,13 +29,16 @@
               <td>{{ payment.amount }}</td>
               <td>{{ payment.get_payment_method_display }}</td>
               <td>{{ payment.payment_date|date:"M j, Y H:i" }}</td>
+              <td><span class="status status-{{ payment.status|lower }}">{{ payment.get_status_display }}</span></td>
               <td>
+                {% if payment.status == "PAID" %}
                 <a
                   class="btn btn-quiet btn-sm"
                   href="{% url 'invoice_detail' payment.pk %}"
                 >
                   View invoice
                 </a>
+                {% endif %}
               </td>
             </tr>
           {% endfor %}

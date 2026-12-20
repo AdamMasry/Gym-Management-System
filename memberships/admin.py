@@ -55,8 +55,9 @@ class PaymentAdmin(admin.ModelAdmin):
         "promo_code",
         "payment_method",
         "payment_date",
+        "status",
     ]
-    list_filter = ["payment_method", "payment_date", "plan"]
+    list_filter = ["status", "payment_method", "payment_date", "plan"]
     search_fields = [
         "invoice_number",
         "member__email",
@@ -64,7 +65,13 @@ class PaymentAdmin(admin.ModelAdmin):
         "member__last_name",
         "promo_code__code",
     ]
-    readonly_fields = ["invoice_number", "payment_date"]
+    readonly_fields = [
+        "invoice_number",
+        "payment_date",
+        "status",
+        "provider_reference",
+        "review_note",
+    ]
     ordering = ["-payment_date"]
 
 

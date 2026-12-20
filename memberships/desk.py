@@ -4,13 +4,14 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
 from accounts.models import User
 
-from .models import CheckIn, Membership, Payment, PromoCode
+from . import payments
+from .models import CheckIn, Membership, Payment
 
 EXPIRING_DAYS = 7
 FEED_ROWS = 10
@@ -21,14 +22,18 @@ def feed_context():
     """Today's check-ins and payments in one list, newest first."""
     today = timezone.localdate()
     check_ins = CheckIn.objects.filter(checked_at__date=today).select_related("member")
-    payments = Payment.objects.filter(payment_date__date=today).select_related("member")
+    paid_payments = (
+        Payment.objects
+        .filter(payment_date__date=today, status=Payment.Status.PAID)
+        .select_related("member")
+    )
 
     feed = [
         {"time": c.checked_at, "member": c.member, "amount": None}
         for c in check_ins[:FEED_ROWS]
     ] + [
         {"time": p.payment_date, "member": p.member, "amount": p.amount}
-        for p in payments[:FEED_ROWS]
+        for p in paid_payments[:FEED_ROWS]
     ]
     feed.sort(key=lambda row: row["time"], reverse=True)
 
@@ -36,7 +41,7 @@ def feed_context():
         "feed": feed[:FEED_ROWS],
         "desk_stats": {
             "check_ins": check_ins.count(),
-            "payments": payments.count(),
+            "payments": paid_payments.count(),
             "ending": Membership.objects.filter(
                 member__role=User.Role.MEMBER,
                 end_date__gte=today,
@@ -77,24 +82,6 @@ def end_date_text(membership):
     return membership.end_date.isoformat() if membership else ""
 
 
-def use_promo_code(code, plan):
-    """Takes one use of the code. Returns (promo code, discount)."""
-    promo = PromoCode.objects.filter(code=code).first()
-    if promo is None:
-        raise ValidationError("This promo code does not exist.")
-
-    discount = promo.calculate_discount(plan.price)
-    updated = PromoCode.objects.filter(
-        pk=promo.pk,
-        is_active=True,
-        expiry_date__gte=timezone.localdate(),
-        used_count__lt=F("max_uses"),
-    ).update(used_count=F("used_count") + 1)
-    if updated != 1:
-        raise ValidationError("This promo code is no longer available.")
-    return promo, discount
-
-
 @transaction.atomic
 def take_payment(member, seen_end_date, payment_method, plan=None, promo_code=""):
     """Records a payment taken by staff.
@@ -111,24 +98,17 @@ def take_payment(member, seen_end_date, payment_method, plan=None, promo_code=""
             "This membership changed after you opened the page. Check the dates, then try again."
         )
 
-    promo, discount = None, 0
     if is_current(membership):
-        membership.renew()
         plan = membership.plan
+        membership_for_payment = membership
     else:
-        if promo_code:
-            promo, discount = use_promo_code(promo_code, plan)
-        membership = Membership.subscribe(member, plan)
+        membership_for_payment = None
 
-    payment = Payment(
-        member=member,
-        membership=membership,
-        plan=plan,
-        amount=plan.price - discount,
-        discount_amount=discount,
-        promo_code=promo,
-        payment_method=payment_method,
+    payment = payments.create_payment(
+        member,
+        plan,
+        payment_method,
+        membership=membership_for_payment,
+        promo_code="" if is_current(membership) else promo_code,
     )
-    payment.full_clean()
-    payment.save()
-    return payment
+    return payments.mark_paid(payment)

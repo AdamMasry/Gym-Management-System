@@ -48,7 +48,13 @@ class SubscribeForm(BootstrapFormMixin, forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
+        methods = kwargs.pop("methods", None)
         super().__init__(*args, **kwargs)
+        if methods is not None:
+            self.fields["payment_method"].choices = [
+                choice for choice in Payment.PaymentMethod.choices
+                if choice[0] in methods
+            ]
         self.fields["plan"].queryset = MembershipPlan.objects.filter(
             is_active=True
         )
@@ -88,7 +94,13 @@ class PaymentMethodForm(BootstrapFormMixin, forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
+        methods = kwargs.pop("methods", None)
         super().__init__(*args, **kwargs)
+        if methods is not None:
+            self.fields["payment_method"].choices = [
+                choice for choice in Payment.PaymentMethod.choices
+                if choice[0] in methods
+            ]
         self._style_fields()
 
 
