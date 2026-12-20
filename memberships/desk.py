@@ -11,7 +11,7 @@ from django.utils import timezone
 from accounts.models import User
 
 from . import payments
-from .models import CheckIn, Membership, Payment, PromoCode
+from .models import CheckIn, Membership, Payment
 
 EXPIRING_DAYS = 7
 FEED_ROWS = 10
@@ -22,7 +22,7 @@ def feed_context():
     """Today's check-ins and payments in one list, newest first."""
     today = timezone.localdate()
     check_ins = CheckIn.objects.filter(checked_at__date=today).select_related("member")
-    payments = (
+    paid_payments = (
         Payment.objects
         .filter(payment_date__date=today, status=Payment.Status.PAID)
         .select_related("member")
@@ -33,7 +33,7 @@ def feed_context():
         for c in check_ins[:FEED_ROWS]
     ] + [
         {"time": p.payment_date, "member": p.member, "amount": p.amount}
-        for p in payments[:FEED_ROWS]
+        for p in paid_payments[:FEED_ROWS]
     ]
     feed.sort(key=lambda row: row["time"], reverse=True)
 
@@ -41,7 +41,7 @@ def feed_context():
         "feed": feed[:FEED_ROWS],
         "desk_stats": {
             "check_ins": check_ins.count(),
-            "payments": payments.count(),
+            "payments": paid_payments.count(),
             "ending": Membership.objects.filter(
                 member__role=User.Role.MEMBER,
                 end_date__gte=today,
@@ -109,6 +109,6 @@ def take_payment(member, seen_end_date, payment_method, plan=None, promo_code=""
         plan,
         payment_method,
         membership=membership_for_payment,
-        promo_code=promo_code,
+        promo_code="" if is_current(membership) else promo_code,
     )
     return payments.mark_paid(payment)
