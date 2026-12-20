@@ -21,4 +21,8 @@ urlpatterns = [
     path("manage/users/", views.user_list, name="user_list"),
     path("manage/users/<int:pk>/", views.user_edit, name="user_edit"),
     path("manage/users/new/", views.user_create, name="user_create"),
+    path("todo/add/", views.todo_add, name="todo_add"),
+    path("todo/<int:pk>/edit/", views.todo_edit, name="todo_edit"),
+    path("todo/<int:pk>/tick/", views.todo_tick, name="todo_tick"),
+    path("todo/<int:pk>/delete/", views.todo_delete, name="todo_delete"),
 ]

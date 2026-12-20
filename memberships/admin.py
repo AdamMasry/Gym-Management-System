@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import CheckIn, Membership, MembershipPlan, Payment, PromoCode
+from .models import (
+    CheckIn,
+    Membership,
+    MembershipPause,
+    MembershipPlan,
+    Payment,
+    PromoCode,
+)
 
 
 @admin.register(MembershipPlan)
@@ -25,6 +32,12 @@ class MembershipAdmin(admin.ModelAdmin):
         "member__first_name",
         "member__last_name",
     ]
+
+
+@admin.register(MembershipPause)
+class MembershipPauseAdmin(admin.ModelAdmin):
+    list_display = ["membership", "start_date", "end_date"]
+    list_filter = ["start_date", "end_date"]
 
 
 @admin.register(PromoCode)

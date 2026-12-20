@@ -117,6 +117,7 @@
 
   <div class="dash">
     {% if user.role == "MEMBER" %}
+    {% include "accounts/calendar.html" %}
     <div class="split">
       {% if next_class %}
       <article class="home-card home-card-main">
@@ -222,6 +223,7 @@
       <div><div class="stat-label">Weekly Classes</div><div class="stat-number">{{ class_count }}</div></div>
       <div><div class="stat-label">Plans Written</div><div class="stat-number">{{ plan_count }}</div></div>
     </div>
+    {% include "accounts/calendar.html" %}
 
     <div class="split">
       {% if next_class %}
@@ -324,6 +326,7 @@
         <div class="stat-note">All member accounts</div>
       </div>
     </div>
+    {% include "accounts/calendar.html" %}
 
     <article class="home-card due">
       <div class="card-head">

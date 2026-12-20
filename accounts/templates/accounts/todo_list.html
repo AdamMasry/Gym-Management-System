@@ -1,0 +1,49 @@
+<article class="home-card">
+  <h3>My To-Do List</h3>
+  <p>Only you see this</p>
+  {% for item in cal.todo_open %}
+  <div class="todo-row{% if item.is_done %} is-done{% endif %}">
+    <form method="post" action="{% url 'todo_tick' item.pk %}">
+      {% csrf_token %}
+      <input type="checkbox" aria-label="{{ item.title }}" onchange="this.form.submit()" {% if item.is_done %}checked{% endif %}>
+    </form>
+    <div>
+      <span class="todo-title">{{ item.title }}</span>
+      {% if item.is_overdue %}
+      <small class="cal-late">Overdue, {{ item.date|date:"M j" }}</small>
+      {% else %}
+      <small>{{ item.date|date:"M j" }}</small>
+      {% endif %}
+    </div>
+    <div class="todo-acts">
+      <a class="btn btn-quiet btn-sm" href="{% url 'todo_edit' item.pk %}" aria-label="Edit {{ item.title }}">Edit</a>
+      <form method="post" action="{% url 'todo_delete' item.pk %}" onsubmit="return confirm('Delete {{ item.title|escapejs }}?')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-quiet btn-sm" aria-label="Delete {{ item.title }}">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+  {% for item in cal.todo_done|slice:":5" %}
+  <div class="todo-row is-done">
+    <form method="post" action="{% url 'todo_tick' item.pk %}">
+      {% csrf_token %}
+      <input type="checkbox" aria-label="{{ item.title }}" onchange="this.form.submit()" checked>
+    </form>
+    <div><span class="todo-title">{{ item.title }}</span><small>{{ item.date|date:"M j" }}</small></div>
+    <div class="todo-acts">
+      <a class="btn btn-quiet btn-sm" href="{% url 'todo_edit' item.pk %}" aria-label="Edit {{ item.title }}">Edit</a>
+      <form method="post" action="{% url 'todo_delete' item.pk %}" onsubmit="return confirm('Delete {{ item.title|escapejs }}?')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-quiet btn-sm" aria-label="Delete {{ item.title }}">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+  <form class="todo-add" method="post" action="{% url 'todo_add' %}">
+    {% csrf_token %}
+    <input class="form-control" type="text" name="title" maxlength="120" aria-label="To-do title" required>
+    <input type="date" name="date" value="{{ cal.selected.date|date:'Y-m-d' }}" required>
+    <button type="submit" class="btn btn-primary">Add</button>
+  </form>
+</article>

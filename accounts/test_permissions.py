@@ -25,7 +25,7 @@ from training.models import (
 )
 
 from . import urls as account_urls
-from .models import User
+from .models import TodoItem, User
 from .permissions import admin_required, role_required, staff_required
 
 PASSWORD = "test-pass-12345"
@@ -240,6 +240,17 @@ class PageAccessTests(TestCase):
         ]
         cls.admin_and_trainer_pages = [
             ("health_member", [cls.member.pk], None),
+            ("todo_add", [], {"title": "Call", "date": timezone.localdate().isoformat()}),
+        ]
+        cls.todo = TodoItem.objects.create(
+            owner=cls.trainer,
+            title="Call",
+            date=timezone.localdate(),
+        )
+        cls.todo_pages = [
+            ("todo_edit", [cls.todo.pk], None),
+            ("todo_tick", [cls.todo.pk], {}),
+            ("todo_delete", [cls.todo.pk], {}),
         ]
         # These use login_required, so every role can open them.
         cls.shared_pages = [
@@ -298,6 +309,33 @@ class PageAccessTests(TestCase):
     def test_admin_and_trainer_pages(self):
         self.check_pages(self.admin_and_trainer_pages, [ADMIN, TRAINER])
 
+    def test_todo_pages(self):
+        login_page = reverse("login")
+        pages = self.todo_pages
+        for name, args, data in pages:
+            url = reverse(name, args=args)
+            with self.subTest(page=name, role="anonymous"):
+                self.client.logout()
+                self.assertRedirects(
+                    self.client.get(url) if data is None else self.client.post(url, data),
+                    f"{login_page}?next={url}",
+                    fetch_redirect_response=False,
+                )
+            for role in (MEMBER, RECEPTIONIST):
+                with self.subTest(page=name, role=role.value):
+                    self.client.force_login(self.users[role])
+                    response = self.client.get(url) if data is None else self.client.post(url, data)
+                    self.assertEqual(response.status_code, 403)
+            for user in (self.admin, self.other_trainer):
+                with self.subTest(page=name, user=user.email):
+                    self.client.force_login(user)
+                    response = self.client.get(url) if data is None else self.client.post(url, data)
+                    self.assertEqual(response.status_code, 404)
+            with self.subTest(page=name, role="owner"):
+                self.client.force_login(self.trainer)
+                response = self.client.get(url) if data is None else self.client.post(url, data)
+                self.assertEqual(response.status_code, 200 if data is None else 302)
+
     def test_pages_for_every_logged_in_user(self):
         self.check_pages(self.shared_pages, [ADMIN, TRAINER, MEMBER, RECEPTIONIST])
 
@@ -325,6 +363,7 @@ class PageAccessTests(TestCase):
             + self.member_pages
             + self.admin_and_trainer_pages
             + self.shared_pages
+            + self.todo_pages
         )
         names = [name for name, args, data in checked] + self.public_pages
         self.assertCountEqual(names, [pattern.name for pattern in patterns])

@@ -6,7 +6,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from accounts.models import User
@@ -117,6 +117,9 @@ class Membership(models.Model):
             membership = cls(member=member)
 
         today = timezone.localdate()
+        old_end_date = None
+        if membership.pk and membership.status == cls.Status.EXPIRED:
+            old_end_date = membership.end_date
 
         membership.plan = plan
         membership.start_date = today
@@ -125,6 +128,15 @@ class Membership(models.Model):
         membership.last_action = cls.Action.SUBSCRIBE
 
         membership.save()
+        if old_end_date is not None:
+            start = old_end_date + timedelta(days=1)
+            end = today - timedelta(days=1)
+            if start <= end:
+                MembershipPause.objects.create(
+                    membership=membership,
+                    start_date=start,
+                    end_date=end,
+                )
         return membership
 
     def renew(self):
@@ -142,15 +154,28 @@ class Membership(models.Model):
         duration = timedelta(days=self.plan.duration_days)
 
         if status == self.Status.EXPIRED:
+            old_end_date = self.end_date
             self.start_date = timezone.localdate()
             self.end_date = self.start_date + duration
             self.frozen_until = None
         else:
+            old_end_date = None
             self.end_date += duration
 
         self.last_action = self.Action.RENEW
         self.save()
+        if old_end_date is not None:
+            today = timezone.localdate()
+            start = old_end_date + timedelta(days=1)
+            end = today - timedelta(days=1)
+            if start <= end:
+                MembershipPause.objects.create(
+                    membership=self,
+                    start_date=start,
+                    end_date=end,
+                )
 
+    @transaction.atomic
     def freeze(self, days):
         if self.status == self.Status.EXPIRED:
             raise ValidationError(
@@ -169,6 +194,12 @@ class Membership(models.Model):
         self.end_date += timedelta(days=days)
         self.last_action = self.Action.FREEZE
         self.save()
+        today = timezone.localdate()
+        MembershipPause.objects.create(
+            membership=self,
+            start_date=today,
+            end_date=self.frozen_until - timedelta(days=1),
+        )
 
     def __str__(self):
         return f"{self.member} - {self.plan.name} ({self.status_label})"
@@ -427,3 +458,22 @@ class CheckIn(models.Model):
     def __str__(self):
         local = timezone.localtime(self.checked_at)
         return f"{self.member} at {local:%Y-%m-%d %H:%M}"
+
+
+class MembershipPause(models.Model):
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.CASCADE,
+        related_name="pauses",
+    )
+    start_date = models.DateField()
+    end_date = models.DateField()
+
+    class Meta:
+        ordering = ["start_date"]
+
+    def __str__(self):
+        return (
+            f"{self.membership.member} "
+            f"paused {self.start_date} to {self.end_date}"
+        )
