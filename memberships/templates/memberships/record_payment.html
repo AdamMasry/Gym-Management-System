@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Record Payment{% endblock %}
+{% block content %}
+  <h1>Record Payment</h1>
+  <p class="page-sub">For a member who pays at the desk</p>
+
+  {% if member %}
+  <section class="desk-panel pay-member form-narrow">
+    <div class="card-head">
+      <h2>{{ member.get_full_name|default:member.email }}</h2>
+      <a href="{% url 'record_payment' %}">Change Member</a>
+    </div>
+    <p>{{ member.email }}, ID {{ member.pk }}</p>
+    <dl class="log-facts">
+      {% if renewing %}
+      <div><dt>Plan</dt><dd>{{ membership.plan.name }}</dd></div>
+      <div><dt>To Pay</dt><dd>{{ membership.plan.price|floatformat:"-2g" }} EGP</dd></div>
+      <div><dt>Ends</dt><dd>{{ membership.end_date|date:"M j, Y" }}</dd></div>
+      <div><dt>After Renewal</dt><dd>{{ new_end_date|date:"M j, Y" }}</dd></div>
+      {% elif membership %}
+      <div><dt>Last Plan</dt><dd>{{ membership.plan.name }}</dd></div>
+      <div><dt>Expired</dt><dd>{{ membership.end_date|date:"M j, Y" }}</dd></div>
+      {% else %}
+      <div><dt>Plan</dt><dd>No plan yet</dd></div>
+      {% endif %}
+    </dl>
+  </section>
+
+  <form method="post" action="{% url 'record_payment' %}" novalidate class="form-narrow">
+    {% csrf_token %}
+    <input type="hidden" name="member" value="{{ member.pk }}">
+    <input type="hidden" name="end_date" value="{{ end_date }}">
+    {% include "includes/form_fields.html" %}
+    <button type="submit" class="btn btn-primary">{% if renewing %}Renew and Record Payment{% else %}Record Payment{% endif %}</button>
+    <a class="btn btn-quiet" href="{% url 'home' %}">Cancel</a>
+  </form>
+
+  {% else %}
+  {% if paid %}
+  <section class="beat is-granted form-narrow" role="status">
+    <p class="beat-verdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Payment Recorded</p>
+    <p class="beat-name">{{ paid.member.get_full_name|default:paid.member.email }}</p>
+    <dl class="beat-facts">
+      <div><dt>Amount</dt><dd>{{ paid.amount|floatformat:"-2g" }} EGP</dd></div>
+      <div><dt>Method</dt><dd>{{ paid.get_payment_method_display }}</dd></div>
+      <div><dt>Plan</dt><dd>{{ paid.plan.name }}</dd></div>
+      <div><dt>Ends</dt><dd>{{ paid.membership.end_date|date:"M j, Y" }}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+  {% if error %}<div class="form-alert form-narrow" role="alert">{{ error }}</div>{% endif %}
+  <form method="get" class="form-narrow" autocomplete="off">
+    <div class="field-grid">
+      <div class="field">
+        <label class="form-label" for="pay-member">Member Email or ID</label>
+        <input type="text" id="pay-member" name="member" class="form-control" value="{{ query }}" required autofocus>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Find Member</button>
+    <a class="btn btn-quiet" href="{% url 'home' %}">Cancel</a>
+  </form>
+  {% endif %}
+{% endblock %}

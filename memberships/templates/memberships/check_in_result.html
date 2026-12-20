@@ -1,0 +1,27 @@
+{% comment %}Used on the check-in page and, with at_desk, on the receptionist's home page.{% endcomment %}
+<div id="ci-result"{% if at_desk %} data-keep{% endif %} role="status" aria-live="polite">
+  {% if result %}
+  {% if result.granted %}
+  <section class="beat is-granted">
+    <svg class="beat-line" viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24h250l12-16 14 32 14-40 14 40 12-16h284"/></svg>
+    <p class="beat-verdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Access Granted</p>
+    <p class="beat-name">{{ result.member.get_full_name|default:result.member.email }}</p>
+    <dl class="beat-facts">
+      <div><dt>Plan</dt><dd>{{ result.membership.plan.name }}</dd></div>
+      <div><dt>Ends</dt><dd>{{ result.membership.end_date|date:"M j, Y" }}</dd></div>
+      {% if at_desk %}<div><dt>Checked In</dt><dd>{{ result.check_in.checked_at|time:"H:i" }}</dd></div>{% endif %}
+    </dl>
+    {% if not at_desk %}<p class="beat-time">Checked in at {{ result.check_in.checked_at|time:"H:i" }}</p>{% endif %}
+    {% if result.freeze_ended %}<p class="beat-note">Freeze ended today, the unused days were taken off the end date</p>{% endif %}
+  </section>
+  {% else %}
+  <section class="beat is-denied">
+    <svg class="beat-line" viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24h600"/></svg>
+    <p class="beat-verdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>Access Denied</p>
+    {% if result.member %}<p class="beat-name">{{ result.member.get_full_name|default:result.member.email }}</p>{% endif %}
+    <p class="beat-reason">{{ result.reason }}</p>
+    {% if at_desk and result.member %}<a class="btn btn-quiet beat-pay" href="{% url 'record_payment' %}?member={{ result.member.pk }}">Record Payment</a>{% endif %}
+  </section>
+  {% endif %}
+  {% endif %}
+</div>

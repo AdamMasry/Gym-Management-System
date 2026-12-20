@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from memberships.checkin import check_in_by_text
+from memberships.desk import EXPIRING_DAYS, desk_context
 from memberships.models import Membership, MembershipPlan, Payment, PromoCode
 from training.models import Booking, GymClass, PlanExercise, TrainerAssignment, WorkoutPlan
 from django.shortcuts import render, redirect
@@ -12,7 +14,7 @@ from .forms import AdminUserForm, ProfileForm, UserCreateForm
 # Create your views here.
 from .forms import SignUpForm
 from .models import User
-from .permissions import role_required
+from .permissions import admin_required
 
 
 def signup(request):
@@ -203,7 +205,6 @@ def month_bounds(today):
     return start, end
 
 
-EXPIRING_DAYS = 7
 EXPIRING_ROWS = 10
 
 
@@ -262,13 +263,18 @@ def home(request):
         context = member_context(user, now)
     elif user.role == User.Role.TRAINER:
         context = trainer_context(user, now)
+    elif user.role == User.Role.RECEPTIONIST:
+        result = None
+        if request.method == "POST":
+            result = check_in_by_text(request.POST.get("code", ""), user)
+        context = {"result": result, **desk_context()}
     else:
         context = admin_context(now.date())
 
     return render(request, "accounts/home.html", context)
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def admin_panel(request):
     return render(request, "accounts/admin_panel.html")
 
@@ -284,7 +290,7 @@ def profile_edit(request):
     return render(request, "accounts/profile_edit.html", {"form": form})
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def user_list(request):
     users = User.objects.order_by("email")
     role = request.GET.get("role", "")
@@ -297,7 +303,7 @@ def user_list(request):
     })
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def user_edit(request, pk):
     target = get_object_or_404(User, pk=pk)
     if request.method == "POST":
@@ -309,7 +315,7 @@ def user_edit(request, pk):
         form = AdminUserForm(instance=target, acting_user=request.user)
     return render(request, "accounts/user_edit.html", {"form": form, "target": target})
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def user_create(request):
     if request.method == "POST":
         form = UserCreateForm(request.POST)

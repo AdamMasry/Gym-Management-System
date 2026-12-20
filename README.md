@@ -1,6 +1,6 @@
 # Nabd
 
-A gym management system for members, trainers and admins, built with Django and PostgreSQL.
+A gym management system for members, trainers, receptionists and admins, built with Django and PostgreSQL.
 
 Live site: (https://gym-management-system-production-6703d0c7.up.railway.app)
 
@@ -28,17 +28,22 @@ People sign up with an email and a password. Each account has one role.
 
 | Role | What they can do |
 |---|---|
-| Admin | Manage users, plans, promo codes and the exercise library. Assign trainers to members. See all memberships. Check members in at the desk. |
+| Admin | Manage users, plans, promo codes and the exercise library. Assign trainers to members. See all memberships. Check members in and record payments at the desk. |
 | Trainer | Keep a profile. Run weekly classes. Write workout plans, send messages and see health results for their assigned members. |
 | Member | Subscribe to a plan and pay. Book classes. Follow a workout plan. Log weight and lifts. Use the health calculator. Message their trainer. |
+| Receptionist | Work at the front desk. Check members in, record payments, see all memberships and view plans (read only). |
 
 New accounts start as Member. An admin can change the role later.
+
+A receptionist cannot edit plans, users or promo codes, and cannot open the admin panel.
 
 ## Screenshots
 
 ![Login page](docs/screenshots/login.png)
 
 ![Admin dashboard](docs/screenshots/admin-dashboard.png)
+
+![Front Desk](docs/screenshots/front-desk.png)
 
 ![Class schedule](docs/screenshots/class-schedule.png)
 
@@ -53,7 +58,7 @@ New accounts start as Member. An admin can change the role later.
 **Accounts**
 
 - Sign up and log in with email. Passwords need an uppercase letter, a number and a special character.
-- Members, trainers and admins each get their own home page and menu.
+- Members, trainers, receptionists and admins each get their own home page and menu.
 - Users edit their name, phone and photo. Admins create users, change roles and deactivate accounts.
 
 **Memberships and payments**
@@ -61,12 +66,14 @@ New accounts start as Member. An admin can change the role later.
 - Admins create the plans the gym sells. Members only see plans marked active.
 - Members subscribe, renew, or freeze a membership for 1 to 30 days. Freezing moves the end date by the same number of days.
 - Each subscription or renewal saves a payment with an invoice page. The payment method is recorded, but no real card is charged.
+- A receptionist or an admin can record a payment for a member at the desk. This renews a current membership, or starts a plan for a member who has none or whose membership has expired.
 - A promo code takes a percentage or a fixed amount off. Each code has an expiry date and a maximum number of uses.
 
 **Check-in**
 
 - A member shows a QR code on their phone. The code works for 10 minutes.
-- An admin scans it with the camera, or types the member's ID or email. The page shows if the member may enter and why.
+- A receptionist or an admin scans it with the camera, or types the member's ID or email. The page shows if the member may enter and why.
+- The receptionist's home page is the Front Desk. It has the check-in box, members who have not paid yet, and a list of today's check-ins and payments that updates by itself.
 
 **Classes**
 
@@ -158,8 +165,25 @@ Each developer runs their own PostgreSQL database on their own computer.
    ALTER USER nabd CREATEDB;
    ```
 
-3. Copy `.env.example` to a new file called `.env` in the project root. Fill in your own values. Set `DEBUG=True` for local work.
+3. Save these settings as a file named `.env` in the project root. Set `DB_PASSWORD` to the password you chose in step 2.
+
+   ```
+   DB_NAME=nabd
+   DB_USER=nabd
+   DB_PASSWORD=your-local-password
+   DB_HOST=localhost
+   DB_PORT=5432
+   DEBUG=True
+   ALLOWED_HOSTS=localhost,127.0.0.1
+   ```
+
+   `SECRET_KEY` is optional on your own computer.
+
+   The `.env` file is private and must never be committed.
+
 4. Run `python manage.py migrate`.
+
+The deployed site does not use this file. Its settings live in the host's environment variables, not in the repo.
 
 `CREATEDB` lets Django create a temporary database when it runs the tests.
 
@@ -184,7 +208,7 @@ python manage.py test
 ```
 config/        settings and the main URL file
 accounts/      users, roles, home pages, base template and shared CSS
-memberships/   plans, memberships, promo codes, payments and check-in
+memberships/   plans, memberships, promo codes, payments, check-in and the front desk
 training/      trainers, classes, bookings, workouts, exercises, progress and messages
 health/        health calculator and weight log
 docs/          meeting notes and screenshots
@@ -199,7 +223,7 @@ Pages marked POST only take a form and cannot be opened in the browser.
 
 | URL | Who | What it does |
 |---|---|---|
-| `/` | Public | Home page. Logged-in users see the one for their role. |
+| `/` | Public | Home page. Logged-in users see the one for their role. For a receptionist this is the Front Desk. |
 | `/signup/` | Public | Creates an account |
 | `/login/` | Public | Logs in with email and password |
 | `/logout/` (POST) | Public | Logs out |
@@ -209,7 +233,7 @@ Pages marked POST only take a form and cannot be opened in the browser.
 | `/manage/users/new/` | Admin | Adds a user |
 | `/manage/users/<id>/` | Admin | Edits a user, their role and status |
 
-The Django admin site is at the path set in `ADMIN_URL`. Only staff accounts can open it.
+The Django admin site is at the path set in `ADMIN_URL`. Only accounts with staff status can open it. A receptionist always gets a 403 page.
 
 ### Memberships and payments
 
@@ -222,14 +246,16 @@ The Django admin site is at the path set in `ADMIN_URL`. Only staff accounts can
 | `/promo-codes/` | Admin | Lists promo codes |
 | `/promo-codes/new/` | Admin | Adds a promo code |
 | `/promo-codes/<id>/edit/` | Admin | Edits a promo code |
-| `/memberships/` | Admin | Lists all memberships |
+| `/memberships/` | Receptionist, Admin | Lists all memberships |
 | `/membership/` | Member | Shows your membership |
 | `/membership/subscribe/` | Member | Subscribes to a plan, with an optional promo code |
 | `/membership/renew/` (POST) | Member | Renews your membership |
 | `/membership/freeze/` | Member | Freezes your membership |
 | `/payments/` | Member | Lists your payments |
 | `/payments/<id>/invoice/` | Member | Shows one of your invoices |
-| `/check-in/` | Admin | Checks members in |
+| `/payments/record/` | Receptionist, Admin | Finds a member and records their payment |
+| `/check-in/` | Receptionist, Admin | Checks members in |
+| `/desk/feed/` | Receptionist, Admin | Loads today's check-ins and payments for the Front Desk |
 | `/membership/check-in/` | Member | Shows your QR code |
 | `/membership/check-in/status/` | Member | Tells the QR page when you are checked in (JSON) |
 
@@ -308,6 +334,17 @@ from accounts.permissions import role_required
 @role_required(User.Role.ADMIN, User.Role.TRAINER)
 def my_view(request): ...
 ```
+
+There are two shortcuts in the same file. `staff_required` lets in receptionists and admins. `admin_required` lets in admins only.
+
+What a receptionist can open, next to the other roles:
+
+| Pages | Admin | Receptionist | Trainer | Member |
+|---|---|---|---|---|
+| Check-in, memberships list, Record Payment and the Front Desk list | Yes | Yes | 403 | 403 |
+| Plan editing, promo codes, admin panel and user pages | Yes | 403 | 403 | 403 |
+| Django admin site | With staff status | 403 | With staff status | With staff status |
+| Own profile, and viewing plans, trainers, classes and exercises | Yes | Yes | Yes | Yes |
 
 Opening something that belongs to another person gives a 404.
 For example, a trainer gets a 404 for a member who is not assigned to them.

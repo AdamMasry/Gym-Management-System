@@ -16,10 +16,6 @@ from accounts.models import User
 
 from .models import CheckIn, Membership
 
-# The roles that may record check-ins at the front desk.
-# To add a receptionist later, add the role to this tuple.
-STAFF_ROLES = (User.Role.ADMIN,)
-
 CODE_SALT = "nabd.memberships.check-in"
 CODE_MAX_AGE = 10 * 60
 RECENT_WINDOW = timedelta(minutes=2)
@@ -115,3 +111,11 @@ def decide(member, staff):
     result["check_in"] = CheckIn.objects.create(member=member, recorded_by=staff)
     result["granted"] = True
     return result
+
+
+def check_in_by_text(text, staff):
+    """Finds the member for the typed or scanned text and decides if they may enter."""
+    member, error = find_member(text)
+    if error:
+        return {"granted": False, "member": None, "reason": error}
+    return decide(member, staff)

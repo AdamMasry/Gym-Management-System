@@ -20,9 +20,11 @@ urlpatterns = [
     path("memberships/", views.membership_list, name="membership_list"),
 
     path("payments/", views.payment_history, name="payment_history"),
+    path("payments/record/", views.record_payment, name="record_payment"),
     path("payments/<int:pk>/invoice/", views.invoice_detail, name="invoice_detail"),
 
     path("check-in/", views.check_in, name="check_in"),
+    path("desk/feed/", views.desk_feed, name="desk_feed"),
     path("membership/check-in/", views.my_check_in, name="my_check_in"),
     path("membership/check-in/status/", views.my_check_in_status, name="my_check_in_status"),
 ]

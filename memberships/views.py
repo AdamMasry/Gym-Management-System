@@ -1,18 +1,21 @@
 
+from datetime import timedelta
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, ProtectedError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
-from accounts.permissions import role_required
+from accounts.permissions import admin_required, role_required, staff_required
 
-from . import checkin
+from . import checkin, desk
 from .forms import (
     FreezeForm,
     MembershipPlanForm,
@@ -37,7 +40,7 @@ def plan_list(request):
     )
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def plan_create(request):
     if request.method == "POST":
         form = MembershipPlanForm(request.POST)
@@ -55,7 +58,7 @@ def plan_create(request):
     )
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def plan_edit(request, pk):
     plan = get_object_or_404(MembershipPlan, pk=pk)
 
@@ -76,7 +79,7 @@ def plan_edit(request, pk):
 
 
 @require_POST
-@role_required(User.Role.ADMIN)
+@admin_required
 def plan_delete(request, pk):
     plan = get_object_or_404(MembershipPlan, pk=pk)
 
@@ -98,7 +101,7 @@ def plan_delete(request, pk):
     return redirect("plan_list")
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def promo_code_list(request):
     promo_codes = PromoCode.objects.all()
     return render(
@@ -108,7 +111,7 @@ def promo_code_list(request):
     )
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def promo_code_create(request):
     if request.method == "POST":
         form = PromoCodeForm(request.POST)
@@ -125,7 +128,7 @@ def promo_code_create(request):
     )
 
 
-@role_required(User.Role.ADMIN)
+@admin_required
 def promo_code_edit(request, pk):
     promo_code = get_object_or_404(PromoCode, pk=pk)
 
@@ -347,7 +350,7 @@ def freeze_membership(request):
     )
 
 
-@role_required(User.Role.ADMIN)
+@staff_required
 def membership_list(request):
     memberships = (
         Membership.objects
@@ -394,17 +397,12 @@ def invoice_detail(request, pk):
     )
 
 
-@role_required(*checkin.STAFF_ROLES)
+@staff_required
 def check_in(request):
     result = None
 
     if request.method == "POST":
-        member, error = checkin.find_member(request.POST.get("code", ""))
-
-        if error:
-            result = {"granted": False, "member": None, "reason": error}
-        else:
-            result = checkin.decide(member, request.user)
+        result = checkin.check_in_by_text(request.POST.get("code", ""), request.user)
 
     recent = CheckIn.objects.filter(
         checked_at__date=timezone.localdate(),
@@ -443,3 +441,67 @@ def my_check_in_status(request):
         checked_in_at = timezone.localtime(last.checked_at).strftime("%H:%M")
 
     return JsonResponse({"checked_in_at": checked_in_at})
+
+
+@never_cache
+@staff_required
+def desk_feed(request):
+    """The list on the receptionist's home page, loaded again every few seconds."""
+    return render(request, "memberships/desk_feed.html", desk.feed_context())
+
+
+@never_cache
+@staff_required
+def record_payment(request):
+    data = request.POST if request.method == "POST" else request.GET
+    text = data.get("member", "").strip()
+    context = {"query": text}
+
+    paid = request.GET.get("paid", "")
+    if paid.isdecimal() and len(paid) <= 12:
+        context["paid"] = (
+            Payment.objects.filter(pk=int(paid))
+            .select_related("member", "membership", "plan")
+            .first()
+        )
+
+    if text:
+        member, error = checkin.find_member(text)
+        if member is None or member.role != User.Role.MEMBER:
+            context["error"] = error or "No member found for this code, email or ID"
+        else:
+            membership = (
+                Membership.objects.filter(member=member).select_related("plan").first()
+            )
+            renewing = desk.is_current(membership)
+            form_class = PaymentMethodForm if renewing else SubscribeForm
+
+            if request.method == "POST":
+                form = form_class(request.POST)
+                if form.is_valid():
+                    try:
+                        payment = desk.take_payment(
+                            member, request.POST.get("end_date", ""), **form.cleaned_data
+                        )
+                    except ValidationError as error:
+                        form.add_error(None, error.messages[0])
+                    else:
+                        return redirect(f"{reverse('record_payment')}?paid={payment.pk}")
+            else:
+                form = form_class(
+                    initial={"plan": membership.plan_id} if membership else None
+                )
+
+            context.update({
+                "member": member,
+                "membership": membership,
+                "renewing": renewing,
+                "end_date": desk.end_date_text(membership),
+                "form": form,
+            })
+            if renewing:
+                context["new_end_date"] = membership.end_date + timedelta(
+                    days=membership.plan.duration_days
+                )
+
+    return render(request, "memberships/record_payment.html", context)
