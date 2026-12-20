@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Health Result{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  <a class="ex-back" href="{% url 'health_results' %}">Back to My Results</a>
+  <div class="hl-top">
+    <div>
+      <h1>Result from {{ result.created_at|date:"M j, Y" }}</h1>
+      <p>{{ result.get_sex_display }}, {{ result.age }} years, {{ result.height_cm|floatformat }} cm, {{ result.weight_kg }} kg. Activity: {{ result.get_activity_display|lower }}</p>
+    </div>
+  </div>
+  {% include "health/result_cards.html" %}
+</main>
+{% endblock %}

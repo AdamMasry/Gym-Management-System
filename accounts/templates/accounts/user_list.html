@@ -26,6 +26,7 @@
             <td>{{ u.get_role_display }}</td>
             <td>{% if u.is_active %}<span class="status status-active">Active</span>{% else %}<span class="status status-inactive">Deactivated</span>{% endif %}</td>
             <td class="text-end">
+              {% if u.role == "MEMBER" %}<a class="btn btn-quiet btn-sm" href="{% url 'health_member' u.pk %}">Health</a>{% endif %}
               <a class="btn btn-quiet btn-sm" href="{% url 'user_edit' u.pk %}">Edit</a>
             </td>
           </tr>

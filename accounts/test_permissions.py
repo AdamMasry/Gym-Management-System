@@ -7,6 +7,8 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from health import urls as health_urls
+from health.models import HealthResult, WeightEntry
 from memberships import urls as membership_urls
 from memberships.models import Membership, MembershipPlan, Payment, PromoCode
 from training import urls as training_urls
@@ -145,6 +147,13 @@ class PageAccessTests(TestCase):
             max_uses=5,
         )
 
+        health_result = HealthResult(
+            member=cls.member, sex="MAN", age=22, height_cm=180, weight_kg=80, activity="MODERATE", goal="LOSE_FAT"
+        )
+        health_result.calculate()
+        health_result.save()
+        health_weight = WeightEntry.objects.create(member=cls.member, weight_kg="80")
+
         # Page name, URL arguments, and the data to send when the page is POST only.
         cls.admin_pages = [
             ("admin_panel", [], None),
@@ -197,6 +206,15 @@ class PageAccessTests(TestCase):
             ("invoice_detail", [payment.pk], None),
             ("my_check_in", [], None),
             ("my_check_in_status", [], None),
+            ("health_home", [], None),
+            ("health_results", [], None),
+            ("health_result", [health_result.pk], None),
+            ("health_weight", [], None),
+            ("health_target_save", [], {"target_kg": "75"}),
+            ("health_weight_delete", [health_weight.pk], {}),
+        ]
+        cls.admin_and_trainer_pages = [
+            ("health_member", [cls.member.pk], None),
         ]
         # These use login_required, so every role can open them.
         cls.shared_pages = [
@@ -249,6 +267,9 @@ class PageAccessTests(TestCase):
     def test_member_pages(self):
         self.check_pages(self.member_pages, [MEMBER])
 
+    def test_admin_and_trainer_pages(self):
+        self.check_pages(self.admin_and_trainer_pages, [ADMIN, TRAINER])
+
     def test_pages_for_every_logged_in_user(self):
         self.check_pages(self.shared_pages, [ADMIN, TRAINER, MEMBER])
 
@@ -263,8 +284,19 @@ class PageAccessTests(TestCase):
 
     # A new page must be added to one of the lists above, or this test fails.
     def test_every_page_is_in_a_list(self):
-        patterns = account_urls.urlpatterns + training_urls.urlpatterns + membership_urls.urlpatterns
-        checked = self.admin_pages + self.trainer_pages + self.member_pages + self.shared_pages
+        patterns = (
+            account_urls.urlpatterns
+            + training_urls.urlpatterns
+            + membership_urls.urlpatterns
+            + health_urls.urlpatterns
+        )
+        checked = (
+            self.admin_pages
+            + self.trainer_pages
+            + self.member_pages
+            + self.admin_and_trainer_pages
+            + self.shared_pages
+        )
         names = [name for name, args, data in checked] + self.public_pages
         self.assertCountEqual(names, [pattern.name for pattern in patterns])
 
@@ -276,7 +308,8 @@ class PageAccessTests(TestCase):
                     self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 405)
 
     def test_right_role_cannot_open_the_objects_of_others(self):
-        pages = {name: args for name, args, data in self.trainer_pages + self.member_pages}
+        checked = self.trainer_pages + self.member_pages + self.admin_and_trainer_pages
+        pages = {name: args for name, args, data in checked}
         checks = [
             (self.other_trainer, "class_edit"),
             (self.other_trainer, "member_workout_plans"),
@@ -284,6 +317,8 @@ class PageAccessTests(TestCase):
             (self.other_trainer, "workout_plan_edit"),
             (self.other_trainer, "member_messages"),
             (self.other_member, "invoice_detail"),
+            (self.other_trainer, "health_member"),
+            (self.other_member, "health_result"),
         ]
         for user, name in checks:
             with self.subTest(page=name):

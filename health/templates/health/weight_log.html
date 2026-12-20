@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Weight Log{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  <div class="hl-top">
+    <h1>Weight Log</h1>
+    <div class="hl-links">
+      <a class="btn btn-quiet" href="{% url 'health_home' %}">Calculator</a>
+      <a class="btn btn-quiet" href="{% url 'health_results' %}">My Results</a>
+    </div>
+  </div>
+
+  {% include "health/weight_card.html" %}
+
+  <div class="hl-low">
+    <section class="hl-card">
+      <h2>Weight Entries</h2>
+      {% for entry in entries %}
+        <div class="hl-row">
+          <time datetime="{{ entry.date|date:'Y-m-d' }}">{{ entry.date|date:"M j, Y" }}</time>
+          <strong>{{ entry.weight_kg }} kg</strong>
+          <form method="post" action="{% url 'health_weight_delete' entry.pk %}" onsubmit="return confirm('Delete this entry?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-quiet btn-sm">Delete</button>
+          </form>
+        </div>
+      {% empty %}
+        <p class="hl-sub">Your entries show here, newest date first.</p>
+      {% endfor %}
+    </section>
+    <div class="hl-forms">
+      <section class="hl-card">
+        <h2>Add Weight</h2>
+        <form method="post" action="{% url 'health_weight' %}" novalidate>
+          {% csrf_token %}
+          <div class="hl-pair">{% for field in weight_form %}{% include "health/field.html" %}{% endfor %}</div>
+          <button type="submit" class="btn btn-primary w-100">Add Weight</button>
+        </form>
+      </section>
+      <section class="hl-card">
+        <form method="post" action="{% url 'health_target_save' %}" novalidate>
+          {% csrf_token %}
+          {% include "health/field.html" with field=target_form.target_kg %}
+          <button type="submit" class="btn btn-quiet w-100 mt-3">Save Target</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  {% if result %}{% include "health/result_cards.html" %}{% endif %}
+</main>
+{% include "health/weight_chart_script.html" %}
+{% endblock %}

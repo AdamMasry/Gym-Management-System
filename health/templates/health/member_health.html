@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Member Health{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  {% if user.role == "ADMIN" %}
+    <a class="ex-back" href="{% url 'user_list' %}">Back to Users</a>
+  {% else %}
+    <a class="ex-back" href="{% url 'my_members' %}">Back to My Members</a>
+  {% endif %}
+  <div class="hl-top">
+    <div>
+      <h1>{{ member.get_full_name|default:member.email }}</h1>
+      {% if result %}<p>{{ result.get_sex_display }}, {{ result.age }} years, {{ result.height_cm|floatformat }} cm. Latest result from {{ result.created_at|date:"M j, Y" }}</p>{% endif %}
+    </div>
+    <span class="role-tag">View only</span>
+  </div>
+
+  {% include "health/weight_card.html" %}
+
+  {% if result %}
+    {% include "health/result_cards.html" %}
+  {% else %}
+    <p class="hl-note">No calculator results yet.</p>
+  {% endif %}
+</main>
+{% include "health/weight_chart_script.html" %}
+{% endblock %}

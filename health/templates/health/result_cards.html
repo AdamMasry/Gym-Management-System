@@ -1,0 +1,46 @@
+{% load l10n %}
+<div class="hl-cards" id="result">
+  <section class="hl-card hl-wide">
+    {% if result.target is None %}
+      <p class="hl-label">Daily Calories</p>
+      <p class="hl-ask">No calorie target for fat loss under 18. {% if user.role == "MEMBER" %}Ask a trainer before you change what you eat.{% else %}This member was told to ask a trainer.{% endif %}</p>
+    {% else %}
+      <p class="hl-label">Daily Calories to {{ result.get_goal_display|title }}</p>
+      <div class="hl-big">{{ result.target|floatformat:"0g" }}<small>kcal</small></div>
+      <div class="bar"><div class="bar-fill" style="width: {{ result.target_percent }}%"></div></div>
+      <p class="hl-sub">{{ result.target_note }}</p>
+    {% endif %}
+    <dl class="hl-sum">
+      <div><dt>Maintenance</dt><dd>{{ result.maintenance|floatformat:"0g" }} kcal</dd></div>
+      <div><dt>Resting burn (BMR)</dt><dd>{{ result.bmr|floatformat:"0g" }} kcal</dd></div>
+    </dl>
+  </section>
+  <section class="hl-card">
+    <p class="hl-label">Protein</p>
+    <div class="hl-num">{{ result.protein_g }}<small>g</small></div>
+    <p class="hl-sub">1.8 g per kg</p>
+  </section>
+  <section class="hl-card">
+    <p class="hl-label">Water</p>
+    <div class="hl-num">{{ result.water_l }}<small>L</small></div>
+    <p class="hl-sub">35 ml per kg</p>
+  </section>
+  <section class="hl-card hl-wide">
+    <p class="hl-label">BMI</p>
+    {% with category=result.bmi_category %}
+      <div class="hl-num">{{ result.bmi }}{% if category %}<small>{{ category }}</small>{% endif %}</div>
+      {% if category %}
+        <div class="hl-scale">
+          <b style="left: {{ result.bmi_position|unlocalize }}%"></b>
+          <span{% if category == "Underweight" %} class="is-on"{% endif %}>Under<br>18.5</span>
+          <span{% if category == "Normal" %} class="is-on"{% endif %}>Normal<br>18.5 to 24.9</span>
+          <span{% if category == "Overweight" %} class="is-on"{% endif %}>Overweight<br>25 to 29.9</span>
+          <span{% if category == "Obese" %} class="is-on"{% endif %}>Obese<br>30 and over</span>
+        </div>
+      {% else %}
+        <p class="hl-sub">BMI categories are for adults, so none is shown under 18.</p>
+      {% endif %}
+    {% endwith %}
+  </section>
+</div>
+<p class="hl-note">These are estimates, not medical advice.</p>

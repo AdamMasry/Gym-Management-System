@@ -17,6 +17,7 @@
             <td>{{ assignment.assigned_at|date:"M j, Y" }}</td>
             <td class="text-end text-nowrap">
               <a href="{% url 'member_workout_plans' assignment.member.pk %}">Workout plan</a>
+              <a class="ms-3" href="{% url 'health_member' assignment.member.pk %}">Health</a>
               <a class="ms-3" href="{% url 'member_messages' assignment.member.pk %}">Messages</a>
               {% if assignment.unread %}<span class="unread-badge" title="Unread messages">{{ assignment.unread }}</span>{% endif %}
             </td>

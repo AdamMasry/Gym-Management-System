@@ -1,0 +1,26 @@
+<section class="hl-card">
+  {% if progress %}
+    <div class="hl-main">
+      <div>
+        <p class="hl-label">Weight on {{ progress.latest.date|date:"M j, Y" }}</p>
+        <div class="hl-big">{{ progress.latest.weight_kg }}<small>kg</small></div>
+        {% if target is not None %}
+          <div class="hl-goal">
+            <div class="bar-meta"><span>From {{ progress.first.weight_kg }} kg</span><span>Target {{ target }} kg</span></div>
+            <div class="bar"><div class="bar-fill" style="width: {{ progress.percent }}%"></div></div>
+          </div>
+        {% endif %}
+        <p class="hl-sub">
+          {% if entries|length == 1 %}First entry{% elif progress.change %}{{ progress.change }} kg {% if progress.is_down %}down{% else %}up{% endif %} since {{ progress.first.date|date:"M j, Y" }}{% else %}Same as {{ progress.first.date|date:"M j, Y" }}{% endif %}{% if target is not None %}<br>{% if progress.left %}{{ progress.left }} kg to go{% else %}Target reached{% endif %}{% endif %}
+        </p>
+      </div>
+      <div>
+        <div class="hl-chart"><canvas id="health-chart" role="img" aria-label="Weight over time"></canvas></div>
+        <p class="hl-key"><span>Weight</span>{% if target is not None %}<span>Target {{ target }} kg</span>{% endif %}</p>
+      </div>
+    </div>
+  {% else %}
+    <h2>Weight</h2>
+    <p class="hl-sub">No weight entries yet.{% if user.role == "MEMBER" %} Add one in your <a href="{% url 'health_weight' %}">weight log</a> to see the chart.{% endif %}</p>
+  {% endif %}
+</section>

@@ -23,5 +23,6 @@ urlpatterns = [
     path('', include('accounts.urls')),
     path('', include('training.urls')),
     path('', include('memberships.urls')),
+    path('', include('health.urls')),
 ]
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
