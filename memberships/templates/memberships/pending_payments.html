@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Pending Payments{% endblock %}
+{% block content %}
+  <h1>Pending Payments</h1>
+  {% if error %}<div class="form-alert" role="alert">{{ error }}</div>{% endif %}
+  {% if payments %}
+    <div class="wall">
+      {% for payment in payments %}
+        <article>
+          {% if payment.review_note %}
+            <div class="wall-note">{{ payment.review_note }}</div>
+          {% elif payment.screenshot_at %}
+            <button type="button" class="wall-pic" data-dialog="pay-dialog-{{ payment.pk }}">
+              <img src="{% url 'payment_screenshot' payment.pk %}" alt="Transfer screenshot"
+                loading="lazy">
+            </button>
+            <dialog id="pay-dialog-{{ payment.pk }}" class="pay-zoom">
+              <img src="{% url 'payment_screenshot' payment.pk %}" alt="Transfer screenshot">
+              <button type="button" class="btn btn-quiet" data-close>Close</button>
+            </dialog>
+          {% endif %}
+          <div class="wall-body">
+            <b>{{ payment.member.get_full_name|default:payment.member.email }}</b>
+            <span>{% if payment.membership_id %}Renewal{% else %}New membership{% endif %}</span>
+            <div class="pay-num">{{ payment.amount|floatformat:"-2g" }}<small>EGP</small></div>
+            <span>{{ payment.plan.name }}</span>
+            <span>{{ payment.get_payment_method_display }}</span>
+            <span>{% if payment.promo_code %}{{ payment.promo_code.code }}{% else %}No promo code{% endif %}</span>
+            <small>{{ payment.payment_date|date:"M j, Y H:i" }}</small>
+            <div class="pay-acts">
+              <form method="post" action="{% url 'payment_approve' payment.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">Approve</button>
+              </form>
+              <form method="post" action="{% url 'payment_reject' payment.pk %}"
+                onsubmit="return confirm('Reject payment from {{ payment.member.get_full_name|default:payment.member.email|escapejs }}?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-quiet">Reject</button>
+              </form>
+            </div>
+            {% if payment.review_note %}
+              <p class="pay-note">Rejecting does not return the money. Refund it in the Paymob dashboard.</p>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">No payments are waiting for approval.</p>
+  {% endif %}
+  <script>
+    document.querySelectorAll("[data-dialog]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        document.getElementById(button.getAttribute("data-dialog")).showModal();
+      });
+    });
+    document.querySelectorAll("[data-close]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        button.closest("dialog").close();
+      });
+    });
+  </script>
+{% endblock %}

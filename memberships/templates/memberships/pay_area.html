@@ -1,0 +1,68 @@
+{% load static %}
+<div class="pay-area">
+  {% if form.method_groups|length > 1 %}
+  <div class="cd-tabs" role="tablist" aria-label="Payment type">
+    {% for key, label, methods in form.method_groups %}
+      <button type="button" role="tab" class="{% if forloop.first %}is-on{% endif %}" data-panel="{{ key }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% for key, label, methods in form.method_groups %}
+  <div class="cd-panel" data-panel="{{ key }}" {% if not forloop.first %}hidden{% endif %}>
+    <div class="cd-pair">
+      {% for method in methods %}
+      <label>
+        <input type="radio" name="payment_method" value="{{ method }}"
+          {% if forloop.parentloop.first and forloop.first %}checked{% endif %}>
+        {% if method == "CASH" %}Cash
+        {% elif method == "CARD" %}Credit/Debit Card
+        {% elif method == "BANK_TRANSFER" %}Bank Transfer
+        {% elif method == "INSTAPAY" %}Instapay
+        {% elif method == "EWALLET" %}E-Wallet
+        {% elif method == "ONLINE" %}Card (Paymob){% endif %}
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  {% for error in form.payment_method.errors %}
+    <div class="form-alert">{{ error }}</div>
+  {% endfor %}
+  <button type="submit" class="btn btn-primary w-100 pay-submit">
+    {% if verb == "Renew" %}
+      {% if form.method_groups|length %}Renew and Pay{% else %}Renew and Pay{% endif %}
+    {% else %}
+      Subscribe and Pay
+    {% endif %}
+  </button>
+</div>
+<script>
+  (function () {
+    var root = document.currentScript.previousElementSibling;
+    var tabs = root.querySelectorAll(".cd-tabs button");
+    var panels = root.querySelectorAll(".cd-panel");
+    var submit = root.querySelector(".pay-submit");
+    function select(tab) {
+      var key = tab.getAttribute("data-panel");
+      tabs.forEach(function (item) {
+        item.classList.toggle("is-on", item === tab);
+      });
+      panels.forEach(function (panel) {
+        var on = panel.getAttribute("data-panel") === key;
+        panel.hidden = !on;
+        panel.querySelectorAll("input").forEach(function (radio) {
+          radio.disabled = !on;
+        });
+      });
+      var first = root.querySelector('.cd-panel[data-panel="' + key + '"] input');
+      if (first) first.checked = true;
+      submit.textContent = key === "online" ? "Continue to Payment" : "{{ verb }} and Pay";
+    }
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () { select(tab); });
+    });
+    if (tabs.length) select(tabs[0]);
+  })();
+</script>

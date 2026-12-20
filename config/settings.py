@@ -174,3 +174,10 @@ LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+PAYMOB_SECRET_KEY = os.environ.get('PAYMOB_SECRET_KEY', '')
+PAYMOB_PUBLIC_KEY = os.environ.get('PAYMOB_PUBLIC_KEY', '')
+PAYMOB_HMAC_SECRET = os.environ.get('PAYMOB_HMAC_SECRET', '')
+PAYMOB_INTEGRATION_ID = os.environ.get('PAYMOB_INTEGRATION_ID', '')
+INSTAPAY_NUMBER = os.environ.get('INSTAPAY_NUMBER', '')
+EWALLET_NUMBER = os.environ.get('EWALLET_NUMBER', '')

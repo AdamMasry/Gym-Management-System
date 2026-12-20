@@ -477,3 +477,14 @@ class MembershipPause(models.Model):
             f"{self.membership.member} "
             f"paused {self.start_date} to {self.end_date}"
         )
+
+
+class TransferScreenshot(models.Model):
+    payment = models.OneToOneField(
+        Payment,
+        on_delete=models.CASCADE,
+        related_name="screenshot",
+    )
+    image = models.BinaryField()
+    content_type = models.CharField(max_length=20)
+    uploaded_at = models.DateTimeField(auto_now_add=True)

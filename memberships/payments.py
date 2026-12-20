@@ -1,13 +1,15 @@
 from decimal import Decimal, ROUND_HALF_UP
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
+from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from accounts.models import User
 
-from .models import Membership, Payment, PromoCode
+from .models import Membership, Payment, PromoCode, TransferScreenshot
 
 
 TRANSFER_METHODS = (
@@ -18,6 +20,13 @@ GYM_METHODS = (
     Payment.PaymentMethod.CASH,
     Payment.PaymentMethod.CARD,
     Payment.PaymentMethod.BANK_TRANSFER,
+)
+DESK_METHODS = (
+    Payment.PaymentMethod.CASH,
+    Payment.PaymentMethod.CARD,
+    Payment.PaymentMethod.BANK_TRANSFER,
+    Payment.PaymentMethod.INSTAPAY,
+    Payment.PaymentMethod.EWALLET,
 )
 
 
@@ -141,6 +150,7 @@ def start_payment(
     promo_code="",
 ):
     User.objects.select_for_update().get(pk=member.pk)
+    close_open_payments(member)
 
     membership = Membership.objects.filter(member=member).first()
     if not renewing and membership and membership.status != Membership.Status.EXPIRED:
@@ -167,8 +177,133 @@ def start_payment(
         membership=current,
         promo_code=promo_code,
     )
-    return mark_paid(payment)
+    if (
+        payment.payment_method in GYM_METHODS
+        or payment.amount == Decimal("0.00")
+    ):
+        return mark_paid(payment)
+    return payment
 
 
 def member_methods():
-    return list(GYM_METHODS)
+    methods = list(GYM_METHODS)
+    if method_ready("INSTAPAY_NUMBER"):
+        methods.append(Payment.PaymentMethod.INSTAPAY)
+    if method_ready("EWALLET_NUMBER"):
+        methods.append(Payment.PaymentMethod.EWALLET)
+    from . import paymob
+    if paymob.is_ready():
+        methods.append(Payment.PaymentMethod.ONLINE)
+    return methods
+
+
+def method_ready(name):
+    value = getattr(settings, name, "")
+    return bool(value and not str(value).startswith("<"))
+
+
+def is_waiting(payment):
+    if payment.status != Payment.Status.PENDING:
+        return False
+    if payment.review_note:
+        return True
+    return TransferScreenshot.objects.filter(payment_id=payment.pk).exists()
+
+
+def open_payment(member):
+    return (
+        Payment.objects
+        .filter(member=member, status=Payment.Status.PENDING)
+        .annotate(screenshot_at=F("screenshot__uploaded_at"))
+        .order_by("-payment_date")
+        .first()
+    )
+
+
+@transaction.atomic
+def close_open_payments(member):
+    User.objects.select_for_update().get(pk=member.pk)
+    pending = list(
+        Payment.objects
+        .select_for_update()
+        .filter(member=member, status=Payment.Status.PENDING)
+    )
+    for payment in pending:
+        if is_waiting(payment):
+            raise ValidationError(
+                "A payment is already waiting for approval."
+            )
+    for payment in pending:
+        mark_failed(payment)
+
+
+def waiting_payments():
+    return (
+        Payment.objects
+        .filter(status=Payment.Status.PENDING)
+        .filter(
+            Q(review_note__gt="")
+            | Q(screenshot__isnull=False)
+        )
+        .select_related("member", "plan")
+        .annotate(screenshot_at=F("screenshot__uploaded_at"))
+        .order_by("payment_date")
+    )
+
+
+@transaction.atomic
+def decide(pk, approve):
+    User.objects.select_for_update().get(pk=Payment.objects.get(pk=pk).member_id)
+    payment = Payment.objects.select_for_update().select_related("plan").get(pk=pk)
+    if not is_waiting(payment):
+        return payment
+    if approve:
+        return mark_paid(payment)
+    return mark_failed(payment)
+
+
+@transaction.atomic
+def hold_for_admin(payment, message):
+    User.objects.select_for_update().get(pk=payment.member_id)
+    payment = Payment.objects.select_for_update().get(pk=payment.pk)
+    if payment.status == Payment.Status.PAID:
+        return payment
+    if payment.status == Payment.Status.FAILED:
+        if payment.promo_code_id:
+            PromoCode.objects.filter(pk=payment.promo_code_id).update(
+                used_count=F("used_count") + 1
+            )
+    payment.status = Payment.Status.PENDING
+    payment.review_note = str(message)[:200]
+    payment.save(update_fields=["status", "review_note"])
+    return payment
+
+
+@transaction.atomic
+def expire_abandoned():
+    cutoff_online = timezone.now() - timedelta(hours=1)
+    cutoff_transfer = timezone.now() - timedelta(hours=24)
+    candidates = (
+        Payment.objects
+        .filter(status=Payment.Status.PENDING)
+        .filter(
+            Q(payment_method=Payment.PaymentMethod.ONLINE,
+              payment_date__lt=cutoff_online)
+            | Q(payment_method__in=TRANSFER_METHODS,
+              payment_date__lt=cutoff_transfer)
+        )
+        .annotate(screenshot_at=F("screenshot__uploaded_at"))
+    )
+    closed = 0
+    for candidate in candidates:
+        User.objects.select_for_update().get(pk=candidate.member_id)
+        payment = (
+            Payment.objects
+            .select_for_update()
+            .get(pk=candidate.pk)
+        )
+        if payment.status != Payment.Status.PENDING or is_waiting(payment):
+            continue
+        mark_failed(payment)
+        closed += 1
+    return closed

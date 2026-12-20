@@ -1,0 +1,42 @@
+<div class="mm-card is-off">
+  <div class="mm-card-top">
+    <div class="mm-card-brand"><span>N</span>abd</div>
+    {% if payment %}
+      {% if payment.status == "PENDING" %}
+        <span class="status status-pending">
+          {% if payment.review_note or payment.screenshot_at %}
+            Waiting for Approval
+          {% else %}
+            Not Paid
+          {% endif %}
+        </span>
+      {% elif payment.status == "PAID" %}
+        <span class="status status-paid">Paid</span>
+      {% else %}
+        <span class="status status-failed">Not Paid</span>
+      {% endif %}
+    {% else %}
+      <span class="status status-inactive">Not Started</span>
+    {% endif %}
+  </div>
+  <div class="mm-card-plan">
+    <div class="mm-plan-name">
+      {% if payment %}{{ payment.plan.name }}{% elif membership %}{{ membership.plan.name }}{% elif plan %}{{ plan.name }}{% endif %}
+    </div>
+    <div class="mm-plan-len">
+      {% if payment %}{{ payment.plan.duration_days }} days membership
+      {% elif membership %}{{ membership.plan.duration_days }} days membership
+      {% elif plan %}{{ plan.duration_days }} days membership{% endif %}
+    </div>
+  </div>
+  <div class="mm-card-bottom">
+    <div>
+      <p class="mm-label">Member</p>
+      <div class="mm-value">{{ user.get_full_name|default:user.email }}</div>
+    </div>
+    <div class="text-end">
+      <p class="mm-label">Valid</p>
+      <div class="mm-value mm-num">After payment</div>
+    </div>
+  </div>
+</div>

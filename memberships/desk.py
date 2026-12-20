@@ -91,6 +91,9 @@ def take_payment(member, seen_end_date, payment_method, plan=None, promo_code=""
     the page, so a double click or an old page cannot charge a member twice.
     """
     User.objects.select_for_update().get(pk=member.pk)
+    if payment_method not in payments.DESK_METHODS:
+        raise ValidationError("Online Payment is not available at the desk.")
+    payments.close_open_payments(member)
     membership = Membership.objects.filter(member=member).select_related("plan").first()
 
     if end_date_text(membership) != seen_end_date:

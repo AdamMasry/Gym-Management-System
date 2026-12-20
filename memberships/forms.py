@@ -1,10 +1,38 @@
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.conf import settings
+from PIL import Image
 
 from accounts.forms import BootstrapFormMixin
 
 from .models import Membership, MembershipPlan, Payment, PromoCode
+
+
+class PaymentMethodMixin:
+    METHOD_GROUPS = (
+        ("gym", "At the Gym", (
+            Payment.PaymentMethod.CASH,
+            Payment.PaymentMethod.CARD,
+            Payment.PaymentMethod.BANK_TRANSFER,
+        )),
+        ("online", "Online", (
+            Payment.PaymentMethod.INSTAPAY,
+            Payment.PaymentMethod.EWALLET,
+            Payment.PaymentMethod.ONLINE,
+        )),
+    )
+
+    @property
+    def method_groups(self):
+        available = set(self.fields["payment_method"].choices)
+        available = {value for value, label in available}
+        groups = []
+        for key, label, methods in self.METHOD_GROUPS:
+            shown = [method for method in methods if method in available]
+            if shown:
+                groups.append((key, label, shown))
+        return groups
 
 
 class MembershipPlanForm(BootstrapFormMixin, forms.ModelForm):
@@ -22,7 +50,7 @@ class MembershipPlanForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["is_active"].widget.attrs["class"] = "form-check-input"
 
 
-class SubscribeForm(BootstrapFormMixin, forms.Form):
+class SubscribeForm(PaymentMethodMixin, BootstrapFormMixin, forms.Form):
     plan = forms.ModelChoiceField(
         queryset=MembershipPlan.objects.none(),
         empty_label="Choose a Plan",
@@ -87,7 +115,7 @@ class SubscribeForm(BootstrapFormMixin, forms.Form):
         return cleaned_data
 
 
-class PaymentMethodForm(BootstrapFormMixin, forms.Form):
+class PaymentMethodForm(PaymentMethodMixin, BootstrapFormMixin, forms.Form):
     payment_method = forms.ChoiceField(
         choices=Payment.PaymentMethod.choices,
         label="Payment Method",
@@ -118,6 +146,28 @@ class FreezeForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._style_fields()
+
+
+class ScreenshotForm(forms.Form):
+    image = forms.ImageField(
+        widget=forms.ClearableFileInput(
+            attrs={"accept": "image/png,image/jpeg"}
+        )
+    )
+
+    def clean_image(self):
+        image = self.cleaned_data["image"]
+        if image.size > 2 * 1024 * 1024:
+            raise ValidationError("The image is larger than 2 MB.")
+        try:
+            with Image.open(image) as opened:
+                image_format = opened.format
+        except (OSError, ValueError):
+            raise ValidationError("Use a JPG or PNG image.")
+        if image_format not in ("JPEG", "PNG"):
+            raise ValidationError("Use a JPG or PNG image.")
+        image.seek(0)
+        return image
 
 
 class PromoCodeForm(BootstrapFormMixin, forms.ModelForm):

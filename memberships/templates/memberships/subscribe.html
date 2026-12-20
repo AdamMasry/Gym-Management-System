@@ -5,11 +5,38 @@
   <h1>Subscribe to a plan</h1>
   <p class="page-sub">Your membership starts today and lasts for the length of the plan.</p>
 
-  <form method="post" novalidate class="form-narrow">
-    {% csrf_token %}
-    {% include "includes/form_fields.html" %}
-
-    <button type="submit" class="btn btn-primary">Subscribe and Pay</button>
-    <a class="btn btn-quiet" href="{% url 'my_membership' %}">Cancel</a>
-  </form>
+  <div class="mm mm-a">
+    {% include "memberships/pay_card.html" %}
+    <form method="post" novalidate class="mm-panel mm-renew">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        {% for error in form.non_field_errors %}
+          <div class="form-alert">{{ error }}</div>
+        {% endfor %}
+      {% endif %}
+      {{ form.plan.label_tag }}
+      {{ form.plan }}
+      {% for error in form.plan.errors %}<div class="form-alert">{{ error }}</div>{% endfor %}
+      {{ form.promo_code.label_tag }}
+      {{ form.promo_code }}
+      {% for error in form.promo_code.errors %}<div class="form-alert">{{ error }}</div>{% endfor %}
+      {% include "memberships/pay_area.html" with verb="Subscribe" form=form %}
+      <a class="btn btn-quiet w-100" href="{% url 'my_membership' %}">Cancel</a>
+    </form>
+  </div>
+  <script>
+    (function () {
+      var plan = document.querySelector('[name="plan"]');
+      var name = document.querySelector(".mm-plan-name");
+      var len = document.querySelector(".mm-plan-len");
+      if (!plan || !name) return;
+      plan.addEventListener("change", function () {
+        var option = plan.options[plan.selectedIndex];
+        var text = option ? option.text : "";
+        var parts = text.split(" - ");
+        name.textContent = parts[0] || "Choose a plan";
+        if (parts[1]) len.textContent = parts[1];
+      });
+    })();
+  </script>
 {% endblock %}

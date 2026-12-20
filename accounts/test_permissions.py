@@ -4,13 +4,20 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
 from health import urls as health_urls
 from health.models import HealthResult, WeightEntry
 from memberships import urls as membership_urls
-from memberships.models import Membership, MembershipPlan, Payment, PromoCode
+from memberships.models import (
+    Membership,
+    MembershipPlan,
+    Payment,
+    PromoCode,
+    TransferScreenshot,
+)
 from training import urls as training_urls
 from training.models import (
     Booking,
@@ -160,6 +167,42 @@ class PageAccessTests(TestCase):
             amount=plan.price,
             payment_method=Payment.PaymentMethod.CASH,
         )
+        TransferScreenshot.objects.create(
+            payment=payment,
+            image=b"paid",
+            content_type="image/png",
+        )
+        cls.other_pending = Payment.objects.create(
+            member=cls.other_member,
+            plan=plan,
+            amount=plan.price,
+            status=Payment.Status.PENDING,
+            payment_method=Payment.PaymentMethod.INSTAPAY,
+        )
+        cls.other_pending_two = Payment.objects.create(
+            member=cls.other_member,
+            plan=plan,
+            amount=plan.price,
+            status=Payment.Status.PENDING,
+            payment_method=Payment.PaymentMethod.EWALLET,
+        )
+        TransferScreenshot.objects.create(
+            payment=cls.other_pending,
+            image=b"test",
+            content_type="image/png",
+        )
+        TransferScreenshot.objects.create(
+            payment=cls.other_pending_two,
+            image=b"test",
+            content_type="image/png",
+        )
+        cls.member_pending = Payment.objects.create(
+            member=cls.member,
+            plan=plan,
+            amount=plan.price,
+            status=Payment.Status.PENDING,
+            payment_method=Payment.PaymentMethod.INSTAPAY,
+        )
         promo = PromoCode.objects.create(
             code="WELCOME",
             discount_type=PromoCode.DiscountType.FIXED,
@@ -193,6 +236,9 @@ class PageAccessTests(TestCase):
             ("promo_code_list", [], None),
             ("promo_code_create", [], None),
             ("promo_code_edit", [promo.pk], None),
+            ("pending_payments", [], None),
+            ("payment_approve", [cls.other_pending.pk], {}),
+            ("payment_reject", [cls.other_pending.pk], {}),
         ]
         cls.staff_pages = [
             ("membership_list", [], None),
@@ -237,10 +283,25 @@ class PageAccessTests(TestCase):
             ("health_weight", [], None),
             ("health_target_save", [], {"target_kg": "75"}),
             ("health_weight_delete", [health_weight.pk], {}),
+            ("payment_cancel", [cls.member_pending.pk], {}),
         ]
         cls.admin_and_trainer_pages = [
             ("health_member", [cls.member.pk], None),
             ("todo_add", [], {"title": "Call", "date": timezone.localdate().isoformat()}),
+        ]
+        cls.admin_and_member_pages = [
+            ("payment_screenshot", [payment.pk], None),
+        ]
+        cls.upload_pages = [
+            (
+                "payment_upload",
+                [cls.member_pending.pk],
+                {"image": SimpleUploadedFile(
+                    "transfer.png",
+                    b"not-a-real-image",
+                    content_type="image/png",
+                )},
+            ),
         ]
         cls.todo = TodoItem.objects.create(
             owner=cls.trainer,
@@ -263,7 +324,14 @@ class PageAccessTests(TestCase):
             ("plan_list", [], None),
         ]
         # These have no login check at all.
-        cls.public_pages = ["home", "signup", "login", "logout"]
+        cls.public_pages = [
+            "home",
+            "signup",
+            "login",
+            "logout",
+            "paymob_webhook",
+            "payment_return",
+        ]
 
     @staticmethod
     def make_user(email, role):
@@ -309,6 +377,32 @@ class PageAccessTests(TestCase):
     def test_admin_and_trainer_pages(self):
         self.check_pages(self.admin_and_trainer_pages, [ADMIN, TRAINER])
 
+    def test_admin_and_member_pages(self):
+        self.check_pages(self.admin_and_member_pages, [ADMIN, MEMBER])
+
+    def test_upload_pages(self):
+        for role in (ADMIN, TRAINER, RECEPTIONIST):
+            self.client.force_login(self.users[role])
+            response = self.client.post(
+                reverse("payment_upload", args=[self.member_pending.pk]),
+                {"image": SimpleUploadedFile(
+                    "transfer.png",
+                    b"not-a-real-image",
+                    content_type="image/png",
+                )},
+            )
+            self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.other_member)
+        response = self.client.post(
+            reverse("payment_upload", args=[self.member_pending.pk]),
+            {"image": SimpleUploadedFile(
+                "transfer.png",
+                b"not-a-real-image",
+                content_type="image/png",
+            )},
+        )
+        self.assertEqual(response.status_code, 404)
+
     def test_todo_pages(self):
         login_page = reverse("login")
         pages = self.todo_pages
@@ -341,12 +435,16 @@ class PageAccessTests(TestCase):
 
     def test_public_pages_open_for_everyone(self):
         for user in (None, *self.users.values()):
-            for name in ("home", "signup", "login"):
+            for name in ("home", "signup", "login", "payment_return"):
                 with self.subTest(page=name, user=str(user)):
                     self.client.logout()
                     if user:
                         self.client.force_login(user)
-                    self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+                    status = self.client.get(reverse(name)).status_code
+                    if name == "payment_return":
+                        self.assertEqual(status, 302)
+                    else:
+                        self.assertEqual(status, 200)
 
     # A new page must be added to one of the lists above, or this test fails.
     def test_every_page_is_in_a_list(self):
@@ -362,6 +460,8 @@ class PageAccessTests(TestCase):
             + self.trainer_pages
             + self.member_pages
             + self.admin_and_trainer_pages
+            + self.admin_and_member_pages
+            + self.upload_pages
             + self.shared_pages
             + self.todo_pages
         )
@@ -376,7 +476,12 @@ class PageAccessTests(TestCase):
                     self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 405)
 
     def test_right_role_cannot_open_the_objects_of_others(self):
-        checked = self.trainer_pages + self.member_pages + self.admin_and_trainer_pages
+        checked = (
+            self.trainer_pages
+            + self.member_pages
+            + self.admin_and_trainer_pages
+            + self.admin_and_member_pages
+        )
         pages = {name: args for name, args, data in checked}
         checks = [
             (self.other_trainer, "class_edit"),
@@ -387,6 +492,7 @@ class PageAccessTests(TestCase):
             (self.other_member, "invoice_detail"),
             (self.other_trainer, "health_member"),
             (self.other_member, "health_result"),
+            (self.other_member, "payment_screenshot"),
         ]
         for user, name in checks:
             with self.subTest(page=name):

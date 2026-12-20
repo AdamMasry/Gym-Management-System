@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -127,7 +127,14 @@ class PaymentStatusTests(TestCase):
         self.assertEqual(failed.status, Payment.Status.PAID)
 
     def test_desk_payment_is_paid_for_every_method(self):
-        for index, method in enumerate(Payment.PaymentMethod.values):
+        methods = (
+            Payment.PaymentMethod.CASH,
+            Payment.PaymentMethod.CARD,
+            Payment.PaymentMethod.BANK_TRANSFER,
+            Payment.PaymentMethod.INSTAPAY,
+            Payment.PaymentMethod.EWALLET,
+        )
+        for index, method in enumerate(methods):
             with self.subTest(method=method):
                 member = User.objects.create_user(
                     email=f"desk-{index}@nabd.test",
@@ -245,6 +252,14 @@ class PaymentStatusTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    @override_settings(
+        INSTAPAY_NUMBER="",
+        EWALLET_NUMBER="",
+        PAYMOB_SECRET_KEY="",
+        PAYMOB_PUBLIC_KEY="",
+        PAYMOB_HMAC_SECRET="",
+        PAYMOB_INTEGRATION_ID="",
+    )
     def test_members_cannot_choose_unconfirmed_payment_methods(self):
         self.client.force_login(self.member)
 
