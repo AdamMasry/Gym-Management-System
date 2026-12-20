@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Health{% endblock %}
+{% block body %}
+<main class="page page-wide">
+  <div class="hl-top">
+    <h1>Health</h1>
+    <div class="hl-links">
+      <a class="btn btn-quiet" href="{% url 'health_weight' %}">Weight Log</a>
+      <a class="btn btn-quiet" href="{% url 'health_results' %}">My Results</a>
+    </div>
+  </div>
+
+  {% include "health/weight_card.html" %}
+
+  <section class="hl-card mt-3">
+    <h2>Calculator</h2>
+    <form method="post" action="{% url 'health_home' %}" novalidate class="hl-strip">
+      {% csrf_token %}
+      {% for field in form %}{% include "health/field.html" %}{% endfor %}
+      <button type="submit" class="btn btn-primary">Calculate</button>
+    </form>
+  </section>
+
+  {% if result %}
+    {% include "health/result_cards.html" %}
+  {% else %}
+    <p class="hl-note">Enter your details to see your calories, protein, water and BMI.</p>
+  {% endif %}
+</main>
+{% include "health/weight_chart_script.html" %}
+{% endblock %}

@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'accounts',
     'training',
     'memberships',
+    'health',
 ]
 
 MIDDLEWARE = [
