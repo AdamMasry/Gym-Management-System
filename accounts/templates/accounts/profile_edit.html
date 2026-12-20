@@ -11,4 +11,28 @@
     {% include "includes/form_fields.html" %}
     <button type="submit" class="btn btn-primary">Save</button>
   </form>
+
+  {% if board %}
+    <section class="badge-section">
+      <h2 class="h5">Badges</h2>
+      <p class="page-sub">
+        {{ board.earned_count }} of {{ board.badges|length }} earned
+        &middot; current streak {{ board.streak }} day{{ board.streak|pluralize }}
+        &middot; {{ board.visits }} visit{{ board.visits|pluralize }}
+      </p>
+      <ul class="badge-grid">
+        {% for badge in board.badges %}
+          <li class="badge-card{% if badge.earned_at %} is-earned{% endif %}">
+            <span class="badge-name">{{ badge.name }}</span>
+            <span class="badge-rule">{{ badge.rule }}</span>
+            {% if badge.earned_at %}
+              <span class="badge-when">Earned {{ badge.earned_at|date:"M j, Y" }}</span>
+            {% else %}
+              <span class="badge-when">{{ badge.progress }} / {{ badge.target }}</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 {% endblock %}

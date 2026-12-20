@@ -408,3 +408,23 @@ class Message(models.Model):
 
     def __str__(self):
         return f"{self.sender} -> {self.member if self.sender_id == self.trainer_id else self.trainer}"
+
+
+class Badge(models.Model):
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="badges",
+        limit_choices_to={"role": User.Role.MEMBER},
+    )
+    code = models.CharField(max_length=30)
+    earned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["earned_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["member", "code"], name="unique_member_badge"),
+        ]
+
+    def __str__(self):
+        return f"{self.member}: {self.code}"
