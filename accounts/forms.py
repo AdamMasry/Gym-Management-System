@@ -1,7 +1,7 @@
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django import forms
 from django.core.exceptions import ValidationError
-from .models import User
+from .models import TodoItem, User
 
 
 class BootstrapFormMixin:
@@ -87,4 +87,21 @@ class UserCreateForm(UniqueEmailMixin, BootstrapFormMixin, UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._style_fields()
+
+
+class TodoForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = TodoItem
+        fields = ["title", "date"]
+        widgets = {
+            "date": forms.DateInput(
+                attrs={"type": "date"},
+                format="%Y-%m-%d",
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["date"].input_formats = ["%Y-%m-%d"]
         self._style_fields()

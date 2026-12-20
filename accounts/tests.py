@@ -168,8 +168,14 @@ class AdminDashboardTests(TestCase):
         self.assertEqual([m.days_left for m in rows], [0, 7])
         self.assertContains(response, "Tala Hassan")
         self.assertContains(response, "In 7 days")
-        self.assertNotContains(response, "Basma Nabil")
-        self.assertNotContains(response, "Fady Samir")
+        self.assertNotIn(
+            "Basma Nabil",
+            [m.member.get_full_name() for m in response.context["expiring"]],
+        )
+        self.assertNotIn(
+            "Fady Samir",
+            [m.member.get_full_name() for m in response.context["expiring"]],
+        )
 
     def test_06_numbers_show_on_admin_home_page(self):
         membership = self.give_membership(

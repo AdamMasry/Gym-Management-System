@@ -1,0 +1,127 @@
+<section class="cal" id="calendar">
+  <article class="home-card cal-month">
+    <div class="card-head">
+      <h2>{{ cal.month_start|date:"F Y" }}</h2>
+      <div class="cal-nav">
+        <a class="btn btn-quiet btn-sm" href="?month={{ cal.previous }}#calendar" aria-label="Earlier month">Earlier</a>
+        <a class="btn btn-quiet btn-sm" href="?month={{ cal.today|date:'Y-m' }}#calendar">Today</a>
+        <a class="btn btn-quiet btn-sm" href="?month={{ cal.next }}#calendar" aria-label="Later month">Later</a>
+      </div>
+    </div>
+    <div class="cal-grid" role="grid">
+      <span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span>
+      {% for week in cal.weeks %}
+        {% for day in week %}
+        <a class="cal-day{% if not day.in_month %} is-out{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.is_selected %} is-selected{% endif %}"
+          href="?month={{ cal.month_start|date:'Y-m' }}&amp;day={{ day.date|date:'Y-m-d' }}#calendar"
+          aria-label="{{ day.date|date:'l, F j, Y' }}"{% if day.is_today %} aria-current="date"{% endif %}>
+          <span class="cal-num">{{ day.date|date:"j" }}</span>
+          {% if user.role == "MEMBER" %}
+            {% include "accounts/calendar_pulse.html" with state=day.state %}
+            {% for booking in day.bookings|slice:":1" %}
+              <span class="cal-line">{{ booking.gym_class.class_time|time:"H:i" }} {{ booking.gym_class.name }}</span>
+            {% endfor %}
+            <span class="cal-dots">{% if day.bookings %}<i class="is-class"></i>{% endif %}</span>
+          {% elif user.role == "TRAINER" %}
+            {% for item in day.classes|slice:":2" %}
+              <span class="cal-line">{{ item.gym_class.class_time|time:"H:i" }}, {{ item.booked }}/{{ item.gym_class.capacity }}</span>
+              <div class="bar"><div class="bar-fill" style="width: {{ item.percent }}%"></div></div>
+            {% empty %}{% endfor %}
+            <span class="cal-dots">
+              {% for item in day.classes|slice:":1" %}<i class="is-class"></i>{% endfor %}
+              {% for todo in day.todos|slice:":1" %}<i class="{% if todo.is_overdue %}is-late{% else %}is-todo{% endif %}"></i>{% endfor %}
+            </span>
+          {% elif user.role == "ADMIN" %}
+            {% if day.check_ins %}<span class="cal-line">{{ day.check_ins }} in</span>{% endif %}
+            {% if day.ending %}<span class="cal-line">{{ day.ending|length }} ending</span>{% endif %}
+            {% if day.new_members %}<span class="cal-line">{{ day.new_members|length }} new</span>{% endif %}
+            <span class="cal-dots">
+              {% if day.ending %}<i class="is-ending"></i>{% endif %}
+              {% if day.new_members %}<i class="is-new"></i>{% endif %}
+              {% for todo in day.todos|slice:":1" %}<i class="{% if todo.is_overdue %}is-late{% else %}is-todo{% endif %}"></i>{% endfor %}
+            </span>
+          {% endif %}
+        </a>
+        {% endfor %}
+      {% endfor %}
+    </div>
+    <p class="cal-key">
+      {% if user.role == "MEMBER" %}
+        <span><i class="is-new"></i>Attended</span>
+        <span><i></i>Missed</span>
+        <span><i class="is-ending"></i>Frozen or expired</span>
+        <span><i class="is-class"></i>Booked class</span>
+      {% elif user.role == "TRAINER" %}
+        <span><i class="is-class"></i>Class</span>
+        <span><i class="is-todo"></i>To-do</span>
+        <span><i class="is-late"></i>Overdue</span>
+      {% elif user.role == "ADMIN" %}
+        <span><i class="is-ending"></i>Ending</span>
+        <span><i class="is-new"></i>New member</span>
+        <span><i class="is-todo"></i>To-do</span>
+        <span><i class="is-late"></i>Overdue</span>
+      {% endif %}
+    </p>
+  </article>
+
+  <div class="cal-side">
+    {% if user.role == "MEMBER" %}
+    <article class="home-card cal-streak">
+      <b>{{ cal.streak }}</b> day streak
+      <p>Only days you attended count. Miss up to 2 days a week, never 2 in a row.</p>
+    </article>
+    <article class="home-card">
+      <h3>{{ cal.selected.date|date:"l, F j" }}</h3>
+      {% if cal.selected.state == "attended" %}<p>Attended</p>
+      {% elif cal.selected.state == "missed" %}<p>Missed</p>
+      {% elif cal.selected.state == "paused" %}<p>Membership not active</p>
+      {% elif cal.selected.state == "none" %}<p>No check-in yet</p>
+      {% else %}<p>No check-in</p>{% endif %}
+      {% for booking in cal.selected.bookings %}
+        <div class="row-line">
+          <span>{{ booking.gym_class.class_time|time:"H:i" }} {{ booking.gym_class.name }}</span>
+        </div>
+      {% endfor %}
+    </article>
+    {% elif user.role == "TRAINER" %}
+    <article class="home-card">
+      <h3>{{ cal.selected.date|date:"l, F j" }}</h3>
+      {% for item in cal.selected.classes %}
+        <div>
+          <p>{{ item.gym_class.class_time|time:"H:i" }} {{ item.gym_class.name }}</p>
+          <p>{{ item.booked }} of {{ item.gym_class.capacity }} booked</p>
+          <div class="bar"><div class="bar-fill" style="width: {{ item.percent }}%"></div></div>
+          {% for booking in item.members %}
+            <div class="person">
+              <span class="avatar">{% if booking.member.photo %}<img src="{{ booking.member.photo.url }}" alt="">{% else %}{{ booking.member.get_full_name|default:booking.member.email|slice:":1"|upper }}{% endif %}</span>
+              {{ booking.member.get_full_name|default:booking.member.email }}
+            </div>
+          {% empty %}<p>Nobody has booked yet</p>{% endfor %}
+        </div>
+      {% empty %}<p>No classes on this day</p>{% endfor %}
+      {% for todo in cal.selected.todos %}
+        <div class="{% if todo.is_overdue %}cal-late{% endif %}">{{ todo.title }}</div>
+      {% endfor %}
+    </article>
+    {% elif user.role == "ADMIN" %}
+    <article class="home-card">
+      <h3>{{ cal.selected.date|date:"l, F j" }}</h3>
+      <p>{{ cal.selected.check_ins }} in</p>
+      <p>{{ cal.selected.ending|length }} ending</p>
+      <p>{{ cal.selected.new_members|length }} new</p>
+      {% for membership in cal.selected.ending %}
+        <div>{{ membership.member.get_full_name|default:membership.member.email }} - {{ membership.plan.name }}</div>
+      {% endfor %}
+      {% for member in cal.selected.new_members %}
+        <div>{{ member.get_full_name|default:member.email }}</div>
+      {% endfor %}
+      {% for todo in cal.selected.todos %}
+        <div class="{% if todo.is_overdue %}cal-late{% endif %}">{{ todo.title }}</div>
+      {% endfor %}
+    </article>
+    {% endif %}
+    {% if user.role == "TRAINER" or user.role == "ADMIN" %}
+      {% include "accounts/todo_list.html" %}
+    {% endif %}
+  </div>
+</section>

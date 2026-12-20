@@ -64,10 +64,18 @@ def find_member(text):
 
 
 def end_freeze(membership):
-    unused_days = (membership.frozen_until - timezone.localdate()).days
+    today = timezone.localdate()
+    unused_days = (membership.frozen_until - today).days
     membership.end_date -= timedelta(days=unused_days)
     membership.frozen_until = None
     membership.save(update_fields=["end_date", "frozen_until"])
+
+    for pause in membership.pauses.filter(end_date__gte=today):
+        if pause.start_date == today:
+            pause.delete()
+        else:
+            pause.end_date = today - timedelta(days=1)
+            pause.save(update_fields=["end_date"])
 
 
 @transaction.atomic

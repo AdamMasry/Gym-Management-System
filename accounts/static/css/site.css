@@ -965,3 +965,85 @@ h3 { letter-spacing: 0; }
   .desk-panel { padding: 16px; }
   .pay-member .log-facts { justify-content: flex-start; margin-top: 0; }
 }
+
+/* Home page calendar and to-do list (#47) */
+.cal { display: grid; gap: 16px; align-items: start;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  margin: 16px 0; scroll-margin-top: 16px; }
+.dash > .cal:first-child { margin-top: 0; }
+.cal-side { display: grid; gap: 16px;
+  grid-template-columns: minmax(0, 1fr); }
+.cal h2 { margin: 0; font-size: 1.125rem; font-weight: 500;
+  letter-spacing: 0; }
+.cal-nav { display: flex; gap: 4px; }
+.cal-grid { display: grid; margin-top: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-grid > span { padding-bottom: 8px; color: var(--gym-muted);
+  font-size: 0.8125rem; text-align: center; }
+.cal-day { display: flex; flex-direction: column; gap: 4px;
+  min-width: 0; height: 92px; padding: 8px 0;
+  border-top: 1px solid var(--gym-line); color: var(--gym-text);
+  font-size: 0.875rem; text-align: center; text-decoration: none;
+  font-variant-numeric: tabular-nums; }
+.cal-day:hover { background: var(--gym-bg); color: var(--gym-text); }
+.cal-day:focus-visible { outline: 2px solid var(--gym-accent); }
+.cal-day.is-out { opacity: 0.4; }
+.cal-day.is-selected { border-radius: 8px; background: var(--gym-bg);
+  box-shadow: inset 0 0 0 1px var(--gym-muted); }
+.cal-num { align-self: center; width: 28px; height: 28px;
+  border-radius: 8px; line-height: 28px; }
+.is-today .cal-num { background: var(--gym-text); color: var(--gym-bg);
+  font-weight: 500; }
+.cal-line { overflow: hidden; padding: 0 4px; font-size: 0.75rem;
+  line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.cal-day .bar { display: block; flex: none; height: 4px; margin: 0 12px; }
+.cal-day .bar-fill { display: block; }
+.cal-pulse { display: block; width: 100%; height: 24px; }
+.cal-pulse path { fill: none; stroke: var(--gym-line); stroke-width: 2;
+  stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cal-pulse.is-attended path { stroke: var(--gym-accent); }
+.cal-pulse.is-missed path { stroke: var(--gym-muted); }
+.cal-pulse.is-paused path { stroke: #7cb7e8; stroke-dasharray: 2 4; }
+[data-bs-theme="light"] .cal-pulse.is-paused path { stroke: #1d6fb8; }
+.cal-dots { display: none; justify-content: center; gap: 4px; }
+.cal-dots i, .cal-key i { display: inline-block; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--gym-muted); }
+.cal .is-class { background: transparent;
+  border: 2px solid var(--gym-accent); }
+.cal .is-ending { background: #e0b04a; }
+.cal .is-new { background: #4cc38a; }
+.cal .is-todo { border-radius: 2px; background: var(--gym-text); }
+.cal .is-late { border-radius: 2px; background: var(--gym-danger); }
+.cal-late { color: var(--gym-danger); }
+.cal-key { display: flex; flex-wrap: wrap; gap: 8px 20px;
+  font-size: 0.8125rem; }
+.cal-key span { display: inline-flex; align-items: center; gap: 8px; }
+.cal-key .cal-pulse { width: 28px; height: 16px; }
+.cal-streak b { font-family: "Outfit", system-ui, sans-serif;
+  font-size: 4rem; font-weight: 500; line-height: 1; }
+.todo-row { display: grid; gap: 8px; align-items: center;
+  grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 48px;
+  border-top: 1px solid var(--gym-line); font-size: 0.9375rem; }
+.todo-row form { margin: 0; }
+.todo-row input { width: 20px; height: 20px;
+  accent-color: var(--gym-accent); }
+.todo-row small { display: block; color: var(--gym-muted); }
+.todo-row .cal-late { color: var(--gym-danger); }
+.todo-row.is-done .todo-title { color: var(--gym-muted);
+  text-decoration: line-through; }
+.todo-title { overflow-wrap: anywhere; }
+.todo-acts { display: flex; gap: 4px; }
+.todo-add { display: grid; gap: 8px; margin: 8px 0 0;
+  grid-template-columns: minmax(0, 1fr) auto; }
+.todo-add [name="title"] { grid-column: 1 / -1; }
+@media (max-width: 991.98px) {
+  .cal { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767.98px) {
+  .cal-side { display: contents; }
+  .cal-streak { order: -1; }
+  .cal-day { height: 64px; padding: 4px 0; }
+  .cal-day .cal-line, .cal-day .bar { display: none; }
+  .cal-day .cal-pulse { height: 20px; }
+  .cal-dots { display: flex; }
+}

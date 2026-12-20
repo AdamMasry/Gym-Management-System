@@ -60,6 +60,7 @@ A receptionist cannot edit plans, users or promo codes, and cannot open the admi
 - Sign up and log in with email. Passwords need an uppercase letter, a number and a special character.
 - Members, trainers, receptionists and admins each get their own home page and menu.
 - Users edit their name, phone and photo. Admins create users, change roles and deactivate accounts.
+- Members, trainers and admins see a role calendar on the home page. Trainers and admins keep private to-do lists.
 
 **Memberships and payments**
 
@@ -232,6 +233,10 @@ Pages marked POST only take a form and cannot be opened in the browser.
 | `/manage/users/` | Admin | Lists users, with a filter by role |
 | `/manage/users/new/` | Admin | Adds a user |
 | `/manage/users/<id>/` | Admin | Edits a user, their role and status |
+| `/todo/add/` (POST) | Trainer, Admin | Adds a private to-do item |
+| `/todo/<id>/edit/` | Trainer, Admin | Edits your own to-do item |
+| `/todo/<id>/tick/` (POST) | Trainer, Admin | Marks your own to-do item done or open |
+| `/todo/<id>/delete/` (POST) | Trainer, Admin | Deletes your own to-do item |
 
 The Django admin site is at the path set in `ADMIN_URL`. Only accounts with staff status can open it. A receptionist always gets a 403 page.
 

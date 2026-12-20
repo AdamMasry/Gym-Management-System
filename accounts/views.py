@@ -1,20 +1,23 @@
 from datetime import datetime, timedelta
 from django.db.models import Count, Q, Sum
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from memberships.checkin import check_in_by_text
 from memberships.desk import EXPIRING_DAYS, desk_context
 from memberships.models import Membership, MembershipPlan, Payment, PromoCode
 from training.models import Booking, GymClass, PlanExercise, TrainerAssignment, WorkoutPlan
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
-from .forms import AdminUserForm, ProfileForm
+from .forms import AdminUserForm, ProfileForm, TodoForm
 from .forms import AdminUserForm, ProfileForm, UserCreateForm
 # Create your views here.
 from .forms import SignUpForm
-from .models import User
-from .permissions import admin_required
+from .models import TodoItem, User
+from .permissions import admin_required, role_required
+from .home_calendar import calendar_context
 
 
 def signup(request):
@@ -262,8 +265,10 @@ def home(request):
         context = visitor_context()
     elif user.role == User.Role.MEMBER:
         context = member_context(user, now)
+        context.update(calendar_context(user, request.GET, now.date()))
     elif user.role == User.Role.TRAINER:
         context = trainer_context(user, now)
+        context.update(calendar_context(user, request.GET, now.date()))
     elif user.role == User.Role.RECEPTIONIST:
         result = None
         if request.method == "POST":
@@ -271,8 +276,51 @@ def home(request):
         context = {"result": result, **desk_context()}
     else:
         context = admin_context(now.date())
+        context.update(calendar_context(user, request.GET, now.date()))
 
     return render(request, "accounts/home.html", context)
+
+
+@require_POST
+@role_required(User.Role.ADMIN, User.Role.TRAINER)
+def todo_add(request):
+    form = TodoForm(request.POST)
+    if form.is_valid():
+        item = form.save(commit=False)
+        item.owner = request.user
+        item.save()
+        return redirect(f"{reverse('home')}?day={item.date.isoformat()}#calendar")
+    return render(request, "accounts/todo_form.html", {"form": form})
+
+
+@role_required(User.Role.ADMIN, User.Role.TRAINER)
+def todo_edit(request, pk):
+    item = get_object_or_404(TodoItem, pk=pk, owner=request.user)
+    if request.method == "POST":
+        form = TodoForm(request.POST, instance=item)
+        if form.is_valid():
+            item = form.save()
+            return redirect(f"{reverse('home')}?day={item.date.isoformat()}#calendar")
+    else:
+        form = TodoForm(instance=item)
+    return render(request, "accounts/todo_form.html", {"form": form, "item": item})
+
+
+@require_POST
+@role_required(User.Role.ADMIN, User.Role.TRAINER)
+def todo_tick(request, pk):
+    item = get_object_or_404(TodoItem, pk=pk, owner=request.user)
+    item.is_done = not item.is_done
+    item.save(update_fields=["is_done"])
+    return redirect(f"{reverse('home')}?day={item.date.isoformat()}#calendar")
+
+
+@require_POST
+@role_required(User.Role.ADMIN, User.Role.TRAINER)
+def todo_delete(request, pk):
+    item = get_object_or_404(TodoItem, pk=pk, owner=request.user)
+    item.delete()
+    return redirect(f"{reverse('home')}?day={timezone.localdate().isoformat()}#calendar")
 
 
 @admin_required

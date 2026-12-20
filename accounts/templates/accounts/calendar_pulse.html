@@ -1,0 +1,11 @@
+{% if state == "none" %}
+<span class="cal-pulse"></span>
+{% else %}
+<svg class="cal-pulse is-{{ state }}" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+  {% if state == "attended" %}
+  <path d="M0 16h32l8-10 10 22 10-26 8 14h32"/>
+  {% else %}
+  <path d="M0 16h100"/>
+  {% endif %}
+</svg>
+{% endif %}
