@@ -27,6 +27,7 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
         TRAINER = "TRAINER", "Trainer"
         MEMBER = "MEMBER", "Member"
+        RECEPTIONIST = "RECEPTIONIST", "Receptionist"
 
     username = None  # we log in with email instead
     email = models.EmailField(
@@ -35,7 +36,7 @@ class User(AbstractUser):
     )
     phone = models.CharField(max_length=20)
     photo = models.ImageField(upload_to="profiles/", blank=True)
-    role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.MEMBER)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

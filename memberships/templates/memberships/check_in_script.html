@@ -1,0 +1,77 @@
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  (function () {
+    var form = document.getElementById("ci-form");
+    var input = document.getElementById("ci-code");
+    var panel = document.querySelector("#ci-result:not([data-keep]) .beat");
+    var cameraButton = document.getElementById("ci-camera-btn");
+    var cameraLabel = document.getElementById("ci-camera-label");
+    var cameraBox = document.getElementById("ci-camera");
+    var cameraMessage = document.getElementById("ci-camera-msg");
+    var scanner = null;
+
+    input.focus();
+
+    if (panel) {
+      setTimeout(function () {
+        panel.classList.add("is-leaving");
+        setTimeout(function () {
+          panel.remove();
+          input.focus();
+        }, 300);
+      }, 5000);
+    }
+
+    function showMessage(text) {
+      cameraMessage.textContent = text;
+      cameraMessage.hidden = false;
+    }
+
+    function stopCamera() {
+      var running = scanner;
+      scanner = null;
+      cameraLabel.textContent = "Scan with Camera";
+      if (!running) return Promise.resolve();
+      return running.stop().catch(function () {}).then(function () {
+        try { running.clear(); } catch (e) {}
+        cameraBox.hidden = true;
+      });
+    }
+
+    // Browsers allow the camera only on localhost and on HTTPS pages.
+    cameraButton.addEventListener("click", function () {
+      cameraMessage.hidden = true;
+      if (scanner) {
+        stopCamera();
+        return;
+      }
+      if (!window.Html5Qrcode || !window.isSecureContext) {
+        showMessage("The camera is not available here, type the code, email or member ID instead");
+        return;
+      }
+      cameraBox.hidden = false;
+      cameraLabel.textContent = "Stop Camera";
+      scanner = new Html5Qrcode("ci-camera");
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        function (text) {
+          if (!scanner) return;
+          stopCamera().then(function () {
+            input.value = text;
+            if (form.requestSubmit) {
+              form.requestSubmit();
+            } else {
+              form.submit();
+            }
+          });
+        }
+      ).catch(function () {
+        scanner = null;
+        cameraBox.hidden = true;
+        cameraLabel.textContent = "Scan with Camera";
+        showMessage("The camera could not start, type the code, email or member ID instead");
+      });
+    });
+  })();
+</script>

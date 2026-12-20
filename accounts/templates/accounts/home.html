@@ -108,6 +108,10 @@
       <a class="btn btn-primary" href="{% url 'user_create' %}">Add a User</a>
       <a class="btn btn-quiet" href="{% url 'admin_panel' %}">Admin Panel</a>
     </div>
+    {% elif user.role == "RECEPTIONIST" %}
+    <div class="hero-actions">
+      <a class="btn btn-quiet" href="{% url 'record_payment' %}">Record Payment</a>
+    </div>
     {% endif %}
   </section>
 
@@ -355,8 +359,12 @@
       <a href="{% url 'plan_list' %}">Plans</a>
       <a href="{% url 'promo_code_list' %}">Promo Codes ({{ stats.promos }} Active)</a>
       <a href="{% url 'check_in' %}">Check In</a>
+      <a href="{% url 'record_payment' %}">Record Payment</a>
       <a href="{% url 'admin_panel' %}">Admin Panel</a>
     </div>
+
+    {% elif user.role == "RECEPTIONIST" %}
+    {% include "memberships/desk_home.html" %}
     {% endif %}
   </div>
 

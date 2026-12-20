@@ -26,18 +26,19 @@ from training.models import (
 
 from . import urls as account_urls
 from .models import User
-from .permissions import role_required
+from .permissions import admin_required, role_required, staff_required
 
 PASSWORD = "test-pass-12345"
 
 ADMIN = User.Role.ADMIN
 TRAINER = User.Role.TRAINER
 MEMBER = User.Role.MEMBER
+RECEPTIONIST = User.Role.RECEPTIONIST
 
 
 class RoleTests(TestCase):
-    def test_user_model_has_three_roles(self):
-        self.assertEqual(set(User.Role.values), {"ADMIN", "TRAINER", "MEMBER"})
+    def test_user_model_has_four_roles(self):
+        self.assertEqual(set(User.Role.values), {"ADMIN", "TRAINER", "MEMBER", "RECEPTIONIST"})
 
     def test_new_user_is_a_member(self):
         user = User.objects.create_user(email="mona@nabd.test", password=PASSWORD)
@@ -85,6 +86,20 @@ class RoleRequiredTests(TestCase):
         with self.assertRaises(PermissionDenied):
             self.open(User(role=MEMBER), ADMIN, TRAINER)
 
+    def test_staff_and_admin_checks(self):
+        checks = [(staff_required, {ADMIN, RECEPTIONIST}), (admin_required, {ADMIN})]
+        for check, allowed in checks:
+            page = check(lambda request: HttpResponse("opened"))
+            for role in User.Role:
+                request = RequestFactory().get("/some-page/")
+                request.user = User(role=role)
+                with self.subTest(allowed=allowed, role=role.value):
+                    if role in allowed:
+                        self.assertEqual(page(request).content, b"opened")
+                    else:
+                        with self.assertRaises(PermissionDenied):
+                            page(request)
+
 
 class PageAccessTests(TestCase):
     @classmethod
@@ -94,7 +109,13 @@ class PageAccessTests(TestCase):
         cls.member = cls.make_user("mona@nabd.test", MEMBER)
         cls.other_trainer = cls.make_user("samy@nabd.test", TRAINER)
         cls.other_member = cls.make_user("omar@nabd.test", MEMBER)
-        cls.users = {ADMIN: cls.admin, TRAINER: cls.trainer, MEMBER: cls.member}
+        cls.receptionist = cls.make_user("desk@nabd.test", RECEPTIONIST)
+        cls.users = {
+            ADMIN: cls.admin,
+            TRAINER: cls.trainer,
+            MEMBER: cls.member,
+            RECEPTIONIST: cls.receptionist,
+        }
 
         today = timezone.localdate()
         next_week = today + timedelta(days=7)
@@ -172,8 +193,12 @@ class PageAccessTests(TestCase):
             ("promo_code_list", [], None),
             ("promo_code_create", [], None),
             ("promo_code_edit", [promo.pk], None),
+        ]
+        cls.staff_pages = [
             ("membership_list", [], None),
             ("check_in", [], None),
+            ("record_payment", [], None),
+            ("desk_feed", [], None),
         ]
         cls.trainer_pages = [
             ("edit_my_profile", [], None),
@@ -261,6 +286,9 @@ class PageAccessTests(TestCase):
     def test_admin_pages(self):
         self.check_pages(self.admin_pages, [ADMIN])
 
+    def test_staff_pages(self):
+        self.check_pages(self.staff_pages, [ADMIN, RECEPTIONIST])
+
     def test_trainer_pages(self):
         self.check_pages(self.trainer_pages, [TRAINER])
 
@@ -271,7 +299,7 @@ class PageAccessTests(TestCase):
         self.check_pages(self.admin_and_trainer_pages, [ADMIN, TRAINER])
 
     def test_pages_for_every_logged_in_user(self):
-        self.check_pages(self.shared_pages, [ADMIN, TRAINER, MEMBER])
+        self.check_pages(self.shared_pages, [ADMIN, TRAINER, MEMBER, RECEPTIONIST])
 
     def test_public_pages_open_for_everyone(self):
         for user in (None, *self.users.values()):
@@ -292,6 +320,7 @@ class PageAccessTests(TestCase):
         )
         checked = (
             self.admin_pages
+            + self.staff_pages
             + self.trainer_pages
             + self.member_pages
             + self.admin_and_trainer_pages
@@ -329,6 +358,8 @@ class PageAccessTests(TestCase):
     def test_django_admin_site_needs_is_staff(self):
         index = reverse("admin:index")
         for role, user in self.users.items():
+            if role == RECEPTIONIST:
+                continue
             with self.subTest(role=role.value):
                 self.client.force_login(user)
                 self.assertRedirects(self.client.get(index), f"{reverse('admin:login')}?next={index}")
@@ -336,3 +367,12 @@ class PageAccessTests(TestCase):
         self.admin.save()
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(index).status_code, 200)
+
+    def test_receptionist_gets_403_in_the_django_admin_site(self):
+        self.client.force_login(self.receptionist)
+        for is_staff in (False, True):
+            self.receptionist.is_staff = is_staff
+            self.receptionist.save()
+            for name in ("admin:index", "admin:login", "admin:accounts_user_changelist"):
+                with self.subTest(page=name, is_staff=is_staff):
+                    self.assertEqual(self.client.get(reverse(name)).status_code, 403)

@@ -52,6 +52,11 @@
       <a href="{% url 'class_schedule' %}"{% if current == "class_schedule" %} class="is-current" aria-current="page"{% endif %}>Classes</a>
       <a href="{% url 'trainer_list' %}"{% if current == "trainer_list" %} class="is-current" aria-current="page"{% endif %}>Trainers</a>
       <a href="{% url 'edit_my_profile' %}"{% if current == "edit_my_profile" %} class="is-current" aria-current="page"{% endif %}>My Profile</a>
+      {% elif user.role == "RECEPTIONIST" %}
+      <a href="{% url 'home' %}"{% if current == "home" %} class="is-current" aria-current="page"{% endif %}>Front Desk</a>
+      <a href="{% url 'check_in' %}"{% if current == "check_in" %} class="is-current" aria-current="page"{% endif %}>Check In</a>
+      <a href="{% url 'record_payment' %}"{% if current == "record_payment" %} class="is-current" aria-current="page"{% endif %}>Record Payment</a>
+      <a href="{% url 'membership_list' %}"{% if current == "membership_list" %} class="is-current" aria-current="page"{% endif %}>Memberships</a>
       {% endif %}
     </nav>
     {% endwith %}
@@ -88,9 +93,15 @@
       <a class="btn btn-quiet menu-dup" href="{% url 'my_members' %}">My Members</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'exercise_list' %}">Exercises</a>
       {% endif %}
+      {% if user.role == "RECEPTIONIST" %}
+      <a class="btn btn-quiet menu-dup" href="{% url 'home' %}">Front Desk</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'check_in' %}">Check In</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'record_payment' %}">Record Payment</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'membership_list' %}">Memberships</a>
+      {% endif %}
       <a class="btn btn-quiet{% if user.role == 'TRAINER' %} menu-dup{% endif %}" href="{% url 'trainer_list' %}">Trainers</a>
-      <a class="btn btn-quiet{% if user.role != 'ADMIN' %} menu-dup{% endif %}" href="{% url 'class_schedule' %}">Classes</a>
-      <a class="btn btn-quiet{% if user.role == 'ADMIN' %} menu-dup{% endif %}" href="{% url 'plan_list' %}">Plans</a>
+      <a class="btn btn-quiet{% if user.role == 'MEMBER' or user.role == 'TRAINER' %} menu-dup{% endif %}" href="{% url 'class_schedule' %}">Classes</a>
+      {% if user.role != "RECEPTIONIST" %}<a class="btn btn-quiet{% if user.role == 'ADMIN' %} menu-dup{% endif %}" href="{% url 'plan_list' %}">Plans</a>{% endif %}
       <a class="btn btn-quiet" href="{% url 'profile_edit' %}">Profile</a>
       <span class="user-email">{{ user.email }}</span>
       <form method="post" action="{% url 'logout' %}">
@@ -128,7 +139,7 @@
           {% if user.is_authenticated %}
           <a href="{% url 'trainer_list' %}">Trainers</a>
           <a href="{% url 'class_schedule' %}">Classes</a>
-          <a href="{% url 'plan_list' %}">Plans</a>
+          {% if user.role != "RECEPTIONIST" %}<a href="{% url 'plan_list' %}">Plans</a>{% endif %}
           {% else %}
           <a href="{% url 'login' %}">Log In</a>
           <a href="{% url 'signup' %}">Sign Up</a>

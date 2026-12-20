@@ -928,3 +928,40 @@ h3 { letter-spacing: 0; }
   .hl-chart { height: 220px; }
   .hl-opt { display: none; }
 }
+
+/* Receptionist front desk (#40) */
+.desk { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.desk-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.desk-panel { padding: 24px; background: var(--gym-surface); border: 1px solid var(--gym-line); border-radius: 12px; }
+.desk-panel h2 { margin: 0 0 12px; font-size: 1.125rem; font-weight: 500; letter-spacing: 0; }
+.desk-panel .gate-form .btn { padding: 0 20px; font-size: 0.9375rem; }
+#ci-result[data-keep]:not(:has(.beat)) { display: none; }
+.desk .beat { margin: 0; padding: 24px 24px 20px; }
+.desk .beat-line { margin-bottom: 12px; }
+.desk .beat-facts { margin-top: 16px; padding-top: 16px; text-align: left; }
+.desk .beat-pay { margin-top: 16px; }
+.desk-row { min-height: 56px; }
+.desk-row small { display: block; color: var(--gym-muted); font-size: 0.8125rem; }
+.desk-row .person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.desk-row .btn { flex: none; }
+.desk-counts { display: flex; gap: 32px; margin: 4px 0 8px; padding-bottom: 16px; border-bottom: 1px solid var(--gym-line); }
+.desk-counts dt { margin-bottom: 4px; color: var(--gym-muted); font-size: 0.8125rem; font-weight: 400; }
+.desk-counts dd { margin: 0; font-family: "Outfit", system-ui, sans-serif; font-size: 1.7rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.dash .home-card .desk-empty { padding: 12px 0 4px; }
+.feed-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; border-bottom: 1px solid var(--gym-line); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.feed-row:last-child { border-bottom: 0; }
+.feed-row > span { min-width: 0; overflow-wrap: anywhere; }
+.feed-row time, .feed-row > span:last-child { color: var(--gym-muted); }
+.feed-row.is-pay > span:last-child { color: var(--gym-text); font-weight: 500; }
+.pay-member { margin-bottom: 24px; }
+.pay-member h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.pay-member p { margin: 4px 0 16px; color: var(--gym-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.pay-member .log-facts { flex-wrap: wrap; gap: 16px 32px; }
+
+@media (max-width: 991.98px) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767.98px) {
+  .desk-panel { padding: 16px; }
+  .pay-member .log-facts { justify-content: flex-start; margin-top: 0; }
+}

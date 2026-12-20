@@ -1,0 +1,62 @@
+<div class="desk">
+  <div class="desk-main">
+    <section class="desk-panel">
+      <h2>Check a Member In</h2>
+      {% include "memberships/check_in_form.html" %}
+    </section>
+
+    {% include "memberships/check_in_result.html" with at_desk=True %}
+
+    <article class="home-card">
+      <div class="card-head">
+        <h3>Not Paid Yet</h3>
+        <a href="{% url 'membership_list' %}">All Memberships</a>
+      </div>
+      {% if unpaid %}
+      <div>
+        {% for m in unpaid %}
+        <div class="row-line desk-row">
+          <span class="person">
+            <span class="avatar">{% if m.photo %}<img src="{{ m.photo.url }}" alt="">{% else %}{{ m.get_full_name|default:m.email|slice:":1"|upper }}{% endif %}</span>
+            <span>{{ m.get_full_name|default:m.email }}<small>{% if m.membership %}{{ m.membership.plan.name }} expired {{ m.membership.end_date|date:"M j" }}{% else %}No plan yet{% endif %}</small></span>
+          </span>
+          <a class="btn btn-quiet btn-sm" href="{% url 'record_payment' %}?member={{ m.pk }}" aria-label="Record payment for {{ m.get_full_name|default:m.email }}">Record Payment</a>
+        </div>
+        {% endfor %}
+      </div>
+      {% if unpaid_total > unpaid|length %}<p>Showing the latest {{ unpaid|length }} of {{ unpaid_total }}</p>{% endif %}
+      {% else %}
+      <p>Every member has a current membership</p>
+      {% endif %}
+    </article>
+  </div>
+
+  <article class="home-card">
+    <h3>Today at the Desk</h3>
+    <div id="desk-feed" data-url="{% url 'desk_feed' %}">{% include "memberships/desk_feed.html" %}</div>
+  </article>
+</div>
+
+{% include "memberships/check_in_script.html" %}
+<script>
+  (function () {
+    var feed = document.getElementById("desk-feed");
+
+    function load() {
+      if (document.hidden) return;
+      fetch(feed.dataset.url, { credentials: "same-origin" })
+        .then(function (response) {
+          // A redirect means the session ended, so keep the last list on the page.
+          if (!response.ok || response.redirected) return null;
+          return response.text();
+        })
+        .then(function (html) {
+          if (html !== null) feed.innerHTML = html;
+        })
+        .catch(function () {});
+    }
+
+    setInterval(load, 15000);
+    document.addEventListener("visibilitychange", load);
+  })();
+</script>

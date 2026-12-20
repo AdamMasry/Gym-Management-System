@@ -1,0 +1,14 @@
+<dl class="desk-counts">
+  <div><dt>Checked In</dt><dd>{{ desk_stats.check_ins }}</dd></div>
+  <div><dt>Payments</dt><dd>{{ desk_stats.payments }}</dd></div>
+  <div><dt>Ending in 7 Days</dt><dd>{{ desk_stats.ending }}</dd></div>
+</dl>
+{% for row in feed %}
+<div class="feed-row{% if row.amount is not None %} is-pay{% endif %}">
+  <time>{{ row.time|time:"H:i" }}</time>
+  <span>{{ row.member.get_full_name|default:row.member.email }}</span>
+  <span>{% if row.amount is not None %}{{ row.amount|floatformat:"-2g" }} EGP{% else %}Checked in{% endif %}</span>
+</div>
+{% empty %}
+<p class="desk-empty">No check-ins or payments today</p>
+{% endfor %}
