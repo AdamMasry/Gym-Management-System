@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'training',
     'memberships',
     'health',
+    'notifications',
 ]
 
 MIDDLEWARE = [
@@ -161,11 +162,48 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Real email goes through Brevo's HTTPS API, because Railway blocks SMTP.
+# Set BREVO_API_KEY on the server to send. Without it, emails are printed
+# in the terminal, which is what you want on your own computer.
+BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '')
+if BREVO_API_KEY:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'notifications.brevo.EmailBackend',
+            'OPTIONS': {
+                'api_key': BREVO_API_KEY,
+                'timeout': 20,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '') or 'Nabd Gym <no-reply@localhost>'
+
+# The full address of the site, used for the links and the image in emails.
+# Railway sets RAILWAY_PUBLIC_DOMAIN by itself once the service has a public
+# domain. SITE_URL, when set, wins (use it for a custom domain).
+RAILWAY_HOST = os.environ.get('RAILWAY_PUBLIC_DOMAIN', '')
+SITE_URL = os.environ.get('SITE_URL', '').strip().rstrip('/')
+if not SITE_URL:
+    SITE_URL = 'https://' + RAILWAY_HOST if RAILWAY_HOST else 'http://localhost:8000'
+# Railway sets RAILWAY_ENVIRONMENT_NAME on every deploy, so these checks
+# also run on Railway when HTTPS_ONLY is not set.
+ON_SERVER = HTTPS_ONLY or bool(os.environ.get('RAILWAY_ENVIRONMENT_NAME'))
+if ON_SERVER and ('localhost' in SITE_URL or '127.0.0.1' in SITE_URL):
+    raise ValueError(
+        'Set SITE_URL, or give the Railway service a public domain, '
+        'so links in emails do not point to localhost.'
+    )
+if BREVO_API_KEY and 'localhost' in DEFAULT_FROM_EMAIL:
+    raise ValueError(
+        'Set DEFAULT_FROM_EMAIL to a sender you verified in Brevo, '
+        'for example: Nabd Gym <no-reply@your-domain.com>'
+    )
 
 # Accounts
 AUTH_USER_MODEL = 'accounts.User'

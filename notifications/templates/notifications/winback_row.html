@@ -1,0 +1,28 @@
+<div class="em-row">
+  <span class="person">
+    <span class="avatar">{{ c.member.get_full_name|default:c.member.email|slice:":1"|upper }}</span>
+    <span>{{ c.member.get_full_name|default:c.member.email }}<small>{{ c.member.email }}</small></span>
+  </span>
+  <span class="em-meta">
+    {% if c.kind == "MOTIVATIONAL" %}
+      {% if c.last_check_in %}Last check-in {{ c.last_check_in|date:"M j" }}{% else %}No check-in yet{% endif %}
+      <small>{{ c.days_quiet }} days quiet</small>
+    {% else %}
+      {{ c.membership.plan.name }} ended {{ c.membership.end_date|date:"M j" }}
+      <small>Not renewed</small>
+    {% endif %}
+  </span>
+  <span class="em-meta">
+    {% if c.reason %}<span class="em-skip">{{ c.reason }}</span>{% else %}{{ c.message.subject }}{% if c.kind == "RENEWAL" %}<small>With a 10% code</small>{% endif %}{% endif %}
+  </span>
+  {% if c.ready %}
+    <form method="post" action="{% url 'winback_send' %}">
+      {% csrf_token %}
+      <input type="hidden" name="member" value="{{ c.member.pk }}">
+      <input type="hidden" name="kind" value="{{ c.kind }}">
+      <button type="submit" class="btn btn-quiet btn-sm">Send now</button>
+    </form>
+  {% else %}
+    <span></span>
+  {% endif %}
+</div>

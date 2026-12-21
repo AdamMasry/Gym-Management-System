@@ -55,8 +55,13 @@
         {% csrf_token %}
         <h2>Renew {{ membership.plan.name }}</h2>
         <div class="mm-price mm-num">
-          {{ membership.plan.price|floatformat:"-2g" }}<small>EGP &middot; adds {{ membership.plan.duration_days }} days</small>
+          {% if promo_preview %}
+            {{ promo_preview.total|floatformat:"-2g" }}<small>EGP</small><s class="mm-was">{{ membership.plan.price|floatformat:"-2g" }}</s>
+          {% else %}
+            {{ membership.plan.price|floatformat:"-2g" }}<small>EGP &middot; adds {{ membership.plan.duration_days }} days</small>
+          {% endif %}
         </div>
+        {% include "memberships/promo_field.html" %}
         {% include "memberships/pay_area.html" with verb="Renew" form=payment_form %}
       </form>
       {% endif %}

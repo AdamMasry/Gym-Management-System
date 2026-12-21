@@ -46,13 +46,21 @@ from .models import (
 
 @login_required
 def trainer_list(request):
-    profiles = TrainerProfile.objects.filter(user__is_active=True).select_related("user")
+    profiles = TrainerProfile.objects.filter(
+        user__is_active=True,
+        user__role=User.Role.TRAINER,
+    ).select_related("user")
     return render(request, "training/trainer_list.html", {"profiles": profiles})
 
 
 @login_required
 def trainer_detail(request, pk):
-    profile = get_object_or_404(TrainerProfile, pk=pk, user__is_active=True)
+    profile = get_object_or_404(
+        TrainerProfile,
+        pk=pk,
+        user__is_active=True,
+        user__role=User.Role.TRAINER,
+    )
     return render(request, "training/trainer_detail.html", {"profile": profile})
 
 
@@ -344,7 +352,7 @@ def check_can_book(member, gym_class, class_date):
 
 def save_booking(member, gym_class, class_date, from_waitlist=False):
     """Create the booking, or reuse the one this member cancelled before."""
-    Booking.objects.update_or_create(
+    booking, _ = Booking.objects.update_or_create(
         member=member,
         gym_class=gym_class,
         class_date=class_date,
@@ -354,6 +362,16 @@ def save_booking(member, gym_class, class_date, from_waitlist=False):
             "from_waitlist": from_waitlist,
         },
     )
+    transaction.on_commit(lambda: email_booking(booking.pk))
+    return booking
+
+
+def email_booking(booking_pk):
+    from notifications import emails
+
+    booking = Booking.objects.select_related("member", "gym_class__trainer").filter(pk=booking_pk).first()
+    if booking and booking.status == Booking.Status.BOOKED:
+        emails.send_booking_confirmation(booking)
 
 
 def fill_from_waitlist(gym_class, class_date):

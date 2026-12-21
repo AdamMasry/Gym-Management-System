@@ -34,14 +34,14 @@ class PromoCodeError(ValidationError):
     pass
 
 
-def use_promo_code(code, plan):
+def use_promo_code(code, plan, member=None):
     """Takes one use of the code. Returns (promo code, discount)."""
     promo = PromoCode.objects.filter(code=code).first()
     if promo is None:
         raise PromoCodeError("This promo code does not exist.")
 
     try:
-        discount = promo.calculate_discount(plan.price)
+        discount = promo.calculate_discount(plan.price, member)
     except ValidationError as error:
         raise PromoCodeError(error.messages) from error
 
@@ -67,7 +67,7 @@ def create_payment(
     promo = None
     discount_amount = Decimal("0.00")
     if promo_code:
-        promo, discount_amount = use_promo_code(promo_code, plan)
+        promo, discount_amount = use_promo_code(promo_code, plan, member)
 
     amount = (plan.price - discount_amount).quantize(
         Decimal("0.01"),
@@ -120,7 +120,21 @@ def mark_paid(payment):
     payment.payment_date = timezone.now()
     payment.review_note = ""
     payment.save()
+    paid_pk = payment.pk
+    transaction.on_commit(lambda: email_invoice(paid_pk))
     return payment
+
+
+def email_invoice(payment_pk):
+    """Sends the invoice email with the PDF once the payment is saved."""
+    from notifications import emails
+
+    payment = (
+        Payment.objects
+        .select_related("member", "plan", "membership__plan", "membership__member", "promo_code")
+        .get(pk=payment_pk)
+    )
+    emails.send_invoice(payment)
 
 
 @transaction.atomic

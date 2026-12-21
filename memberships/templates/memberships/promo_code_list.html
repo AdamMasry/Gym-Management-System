@@ -4,18 +4,25 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div>
       <h1>Promo Codes</h1>
-      <p class="page-sub mb-0">Create and manage membership discounts.</p>
+      <p class="page-sub mb-0">Discounts for every member or for one member</p>
     </div>
     <a class="btn btn-primary" href="{% url 'promo_code_create' %}">Add Promo Code</a>
   </div>
 
+  <nav class="seg-filter" aria-label="Filter promo codes">
+    <a href="{% url 'promo_code_list' %}"{% if not who %} class="is-on" aria-current="page"{% endif %}>All {{ count_all }}</a>
+    <a href="?who=everyone"{% if who == "everyone" %} class="is-on" aria-current="page"{% endif %}>Every member {{ count_everyone }}</a>
+    <a href="?who=member"{% if who == "member" %} class="is-on" aria-current="page"{% endif %}>One member {{ count_member }}</a>
+  </nav>
+
   {% if promo_codes %}
-    <div class="table-responsive">
-      <table class="table align-middle">
+    <div class="table-panel">
+      <table class="table align-middle mb-0">
         <thead>
           <tr>
             <th>Code</th>
             <th>Discount</th>
+            <th>Who can use it</th>
             <th>Expires</th>
             <th>Uses</th>
             <th>Status</th>
@@ -25,12 +32,22 @@
         <tbody>
           {% for promo in promo_codes %}
             <tr>
-              <td><strong>{{ promo.code }}</strong></td>
+              <td class="promo-code">{{ promo.code }}</td>
               <td>
                 {% if promo.discount_type == "PERCENTAGE" %}
-                  {{ promo.discount_value }}%
+                  {{ promo.discount_value|floatformat:"-2" }}%
                 {% else %}
-                  {{ promo.discount_value }}
+                  {{ promo.discount_value|floatformat:"-2g" }} EGP
+                {% endif %}
+              </td>
+              <td>
+                {% if promo.member %}
+                  <span class="person">
+                    <span class="avatar">{{ promo.member.get_full_name|default:promo.member.email|slice:":1"|upper }}</span>
+                    <span>{{ promo.member.get_full_name|default:promo.member.email }}<small class="d-block text-body-secondary">{{ promo.get_source_display }}</small></span>
+                  </span>
+                {% else %}
+                  <span class="mm-muted">Every member</span>
                 {% endif %}
               </td>
               <td>{{ promo.expiry_date|date:"M j, Y" }}</td>
@@ -41,7 +58,7 @@
                 {% elif promo.is_expired %}
                   <span class="status status-expired">Expired</span>
                 {% elif promo.is_fully_used %}
-                  <span class="status status-inactive">Usage Limit Reached</span>
+                  <span class="status status-inactive">Used</span>
                 {% else %}
                   <span class="status status-active">Active</span>
                 {% endif %}
@@ -55,6 +72,6 @@
       </table>
     </div>
   {% else %}
-    <p class="empty-state">No promo codes have been created yet.</p>
+    <p class="empty-state">No promo codes here yet.</p>
   {% endif %}
 {% endblock %}

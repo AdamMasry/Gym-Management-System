@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Win-back Emails{% endblock %}
+{% block content %}
+  <div class="em-head">
+    <div>
+      <p class="dash-eyebrow">Emails</p>
+      <h1>Win-back Emails</h1>
+      <p class="page-sub mb-0">Who gets an email at the next run. The run is every day at 10:00</p>
+    </div>
+    <div class="em-actions">
+      <a class="btn btn-quiet" href="{% url 'winback_messages' %}">Edit messages</a>
+      <form method="post" action="{% url 'winback_send' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary"{% if not ready_count %} disabled{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+          Send all {{ ready_count }} now
+        </button>
+      </form>
+    </div>
+  </div>
+
+  {% if sent is not None %}
+    <p class="em-note" role="status">Sent {{ sent }} email{{ sent|pluralize }}. Every send is in the <a href="{% url 'email_log' %}">send log</a>.</p>
+  {% endif %}
+
+  <div class="stat-strip stat-strip-3 mb-3">
+    <div><p class="stat-label">Would get an email</p><div class="stat-number">{{ ready_count }}</div><p class="stat-note">{{ quiet_ready }} quiet, {{ ended_ready }} ended</p></div>
+    <div><p class="stat-label">Codes this month</p><div class="stat-number">{{ codes_this_month }}</div><p class="stat-note">{{ codes_used }} used to come back</p></div>
+    <div><p class="stat-label">Next run</p><div class="stat-number">10:00</div><p class="stat-note">Every day</p></div>
+  </div>
+
+  <section class="em-panel">
+    <div class="em-panel-head">
+      <h2>Quiet for 7 days or more</h2>
+      <p>Active members. Motivation only, no promo code</p>
+    </div>
+    {% for c in quiet %}
+      {% include "notifications/winback_row.html" %}
+    {% empty %}
+      <p class="em-empty">Every active member checked in during the last 7 days.</p>
+    {% endfor %}
+  </section>
+
+  <section class="em-panel">
+    <div class="em-panel-head">
+      <h2>Ended 30 days ago</h2>
+      <p>Not renewed. Gets a 10% code for one use, linked to the subscribe page</p>
+    </div>
+    {% for c in ended %}
+      {% include "notifications/winback_row.html" %}
+    {% empty %}
+      <p class="em-empty">No membership ended 30 days ago without a renewal.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

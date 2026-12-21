@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Win-back Messages{% endblock %}
+{% block content %}
+  <div class="em-head">
+    <div>
+      <p class="dash-eyebrow">Emails</p>
+      <h1>Win-back Messages</h1>
+      <p class="page-sub mb-0">{{ messages_list|length }} messages. A member never gets the same one twice in a row</p>
+    </div>
+    <a class="btn btn-quiet" href="{% url 'winback_message_create' %}">Add message</a>
+  </div>
+
+  <div class="em-split">
+    <nav class="em-panel em-list" aria-label="Messages">
+      {% for message in messages_list %}
+        <a href="{% url 'winback_message_edit' message.pk %}"{% if message.pk == current.pk %} class="is-on" aria-current="page"{% endif %}>
+          <span class="em-n">{{ forloop.counter|stringformat:"02d" }}</span>
+          <span><b>{{ message.subject }}</b><small>{% if message.kind == "RENEWAL" %}Renewal{% else %}Win-back{% endif %} &middot; sent {{ message.sends.count }} time{{ message.sends.count|pluralize }}</small></span>
+          <span class="{% if not message.is_active %}mm-muted{% endif %}">{% if message.is_active %}On{% else %}Off{% endif %}</span>
+        </a>
+      {% empty %}
+        <p class="em-empty">No messages yet.</p>
+      {% endfor %}
+    </nav>
+
+    <form method="post" novalidate class="em-panel em-form">
+      {% csrf_token %}
+      <h2>{% if current.pk %}Edit message{% else %}New message{% endif %}</h2>
+      {% include "includes/form_fields.html" %}
+      <div class="em-ph">
+        <span class="form-label">Placeholders</span>
+        <div>{% for p in placeholders %}<code>{{ p }}</code>{% endfor %}</div>
+      </div>
+      <button type="submit" class="btn btn-primary">Save message</button>
+    </form>
+  </div>
+{% endblock %}
