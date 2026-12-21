@@ -2,7 +2,9 @@
 
 A gym management system for members, trainers, receptionists and admins, built with Django and PostgreSQL.
 
-Live site: (https://gym-management-system-production-6703d0c7.up.railway.app)
+**Live site:** https://gym-management-system-production-6703d0c7.up.railway.app
+
+The site runs in test mode. Card payments use the Paymob test card, so no real money moves. Ask the team for a demo login.
 
 ## Contents
 
@@ -10,10 +12,13 @@ Live site: (https://gym-management-system-production-6703d0c7.up.railway.app)
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [Health calculators](#health-calculators)
+- [Emails](#emails)
+- [Payments](#payments)
 - [Tech stack](#tech-stack)
 - [Run locally](#run-locally)
 - [Database setup](#database-setup)
 - [Run the tests](#run-the-tests)
+- [Documentation](#documentation)
 - [Project structure](#project-structure)
 - [Pages](#pages)
 - [Permissions](#permissions)
@@ -66,9 +71,10 @@ A receptionist cannot edit plans, users or promo codes, and cannot open the admi
 
 - Admins create the plans the gym sells. Members only see plans marked active.
 - Members subscribe, renew, or freeze a membership for 1 to 30 days. Freezing moves the end date by the same number of days.
-- Each subscription or renewal saves a payment with an invoice page. The payment method is recorded, but no real card is charged.
+- Each subscription or renewal saves a payment with an invoice page. See [Payments](#payments) for the ways to pay.
 - A receptionist or an admin can record a payment for a member at the desk. This renews a current membership, or starts a plan for a member who has none or whose membership has expired.
-- A promo code takes a percentage or a fixed amount off. Each code has an expiry date and a maximum number of uses.
+- A promo code takes a percentage or a fixed amount off. Each code has an expiry date and a maximum number of uses. A code can also belong to one member and work once.
+- Members earn achievement badges, and see a calendar and a streak of their gym days.
 
 **Check-in**
 
@@ -94,6 +100,30 @@ A receptionist cannot edit plans, users or promo codes, and cannot open the admi
 
 - Light and dark themes.
 - Pages work on phones.
+
+## Payments
+
+A membership starts only when its payment is Paid. One module, `memberships/payments.py`, is the only place that changes a payment status.
+
+| Method | How it works |
+|---|---|
+| At the gym | Staff record cash, card or bank transfer at the desk. The payment is Paid at once. |
+| Instapay or E-Wallet | The member sends the money, then uploads a screenshot. An admin approves or rejects it on the Pending Payments page. |
+| Online card (Paymob) | The member pays on the Paymob page. A signed webhook marks the payment Paid. The site runs in test mode. |
+
+Payments left open are closed by themselves: online after 1 hour, transfers without a screenshot after 24 hours. Run `python manage.py expire_payments` to do it by hand.
+
+The payment diagrams are in [docs/diagrams/README.md](docs/diagrams/README.md#sequence-diagrams).
+
+## Emails
+
+The `notifications` app sends emails through the Brevo HTTPS API.
+
+- Booking, membership and invoice emails. The invoice email has a PDF.
+- A motivational win-back email after 7 quiet days.
+- A renewal email 30 days after a membership ends, with a 10% member-only code that lasts 30 days.
+
+Admins edit the texts, send win-back emails and read the Send Log from the Emails menu. Without `BREVO_API_KEY` no email is sent and the log shows the attempt.
 
 ## Health calculators
 
@@ -126,14 +156,16 @@ These are estimates, not medical advice.
 ## Tech stack
 
 - Python 3.13 and Django 6.1
-- PostgreSQL 17, through psycopg 3
+- PostgreSQL 17, through psycopg 3 (Neon in production)
 - Bootstrap 5.3 and Django templates
 - Chart.js for the charts
 - qrcode to draw the check-in codes, and html5-qrcode to scan them
 - Pillow for uploaded photos
+- ReportLab for invoice PDFs
+- Brevo (email) and Paymob (test card payments)
 - WhiteNoise for static files
 - python-dotenv for settings in `.env`
-- gunicorn and Docker for the live site
+- gunicorn and Docker on Railway for the live site
 - GitHub Actions for the checks on each push and pull request
 
 ## Run locally
@@ -148,8 +180,9 @@ The commands are for Windows. You need Python 3.13 and PostgreSQL 17.
 6. Create the tables: `python manage.py migrate`
 7. Load the exercise library: `python manage.py load_exercises`
 8. Create an admin account: `python manage.py createsuperuser`
-9. Start the server: `python manage.py runserver`
-10. Open http://127.0.0.1:8000
+9. Optional: fill the site with fake demo members and payments: `python manage.py seed_demo` (it asks for a demo password and never sends email)
+10. Start the server: `python manage.py runserver`
+11. Open http://127.0.0.1:8000
 
 `load_exercises` is safe to run again. It skips exercises that are already there, so admin changes stay.
 
@@ -191,10 +224,10 @@ The deployed site does not use this file. Its settings live in the host's enviro
 ## Run the tests
 
 ```
-python manage.py test
+python manage.py test --noinput
 ```
 
-PostgreSQL must be running. The tests use a temporary database, so your own data is not touched.
+There are 538 tests. PostgreSQL must be running. The tests use a temporary database, so your own data is not touched. More in [docs/testing.md](docs/testing.md).
 
 GitHub Actions runs three commands on each push and pull request:
 
@@ -204,6 +237,21 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
+## Documentation
+
+| Document | What it holds |
+|---|---|
+| [Software Requirements Specification](docs/SRS.md) | What the system must do, by requirement |
+| [Diagrams](docs/diagrams/README.md) | Use case, class, sequence, state and architecture diagrams (draw.io and Mermaid) |
+| [Architecture](docs/technical/architecture.md) | Apps, request flow and design decisions |
+| [Configuration](docs/technical/configuration.md) | Every environment variable |
+| [Deployment and CI](docs/technical/deployment-and-ci.md) | Railway, Docker, GitHub Actions |
+| [Testing](docs/testing.md) | Test approach and coverage |
+| [Milestones](docs/milestones.md) | Delivery stages and their issues |
+| [Scrum notes](docs/scrum-notes/README.md) | One progress note per merged issue |
+
+The backlog is on GitHub: [issues](https://github.com/AdamMasry/Gym-Management-System/issues).
+
 ## Project structure
 
 ```
@@ -212,7 +260,8 @@ accounts/      users, roles, home pages, base template and shared CSS
 memberships/   plans, memberships, promo codes, payments, check-in and the front desk
 training/      trainers, classes, bookings, workouts, exercises, progress and messages
 health/        health calculator and weight log
-docs/          meeting notes and screenshots
+notifications/ emails, invoice PDF, win-back and the Send Log
+docs/          documentation, diagrams, scrum notes and screenshots
 ```
 
 ## Pages
@@ -259,6 +308,14 @@ The Django admin site is at the path set in `ADMIN_URL`. Only accounts with staf
 | `/payments/` | Member | Lists your payments |
 | `/payments/<id>/invoice/` | Member | Shows one of your invoices |
 | `/payments/record/` | Receptionist, Admin | Finds a member and records their payment |
+| `/payments/<id>/upload/` (POST) | Member | Uploads the screenshot of an Instapay or E-Wallet transfer |
+| `/payments/<id>/cancel/` (POST) | Member | Cancels your own open payment |
+| `/payments/<id>/screenshot/` | Member, Admin | Shows a transfer screenshot |
+| `/payments/pending/` | Admin | Lists transfers waiting for a decision |
+| `/payments/<id>/approve/` (POST) | Admin | Approves a transfer |
+| `/payments/<id>/reject/` (POST) | Admin | Rejects a transfer |
+| `/payments/online/webhook/` (POST) | Paymob | Confirms an online payment, checked by signature |
+| `/payments/online/return/` | Everyone | Where Paymob sends the member back |
 | `/check-in/` | Receptionist, Admin | Checks members in |
 | `/desk/feed/` | Receptionist, Admin | Loads today's check-ins and payments for the Front Desk |
 | `/membership/check-in/` | Member | Shows your QR code |
@@ -266,6 +323,17 @@ The Django admin site is at the path set in `ADMIN_URL`. Only accounts with staf
 
 A plan needs a name, a duration in days and a price greater than zero.
 The discount and final amount are saved with the payment and shown on the invoice.
+
+### Emails
+
+| URL | Who | What it does |
+|---|---|---|
+| `/emails/win-back/` | Admin | Lists members who can get a win-back email |
+| `/emails/win-back/send/` (POST) | Admin | Sends the win-back emails |
+| `/emails/log/` | Admin | Send Log of every email and its result |
+| `/emails/messages/` | Admin | Lists the email texts |
+| `/emails/messages/new/` | Admin | Adds a text |
+| `/emails/messages/<id>/` | Admin | Edits a text |
 
 ### Trainers and messages
 
@@ -362,14 +430,17 @@ Each new page must be added to a list in `accounts/test_permissions.py`, or the 
 - If migrate fails, check that PostgreSQL is running and that the values in your `.env` are correct.
 - Pages extend `base.html`. Shared styles are in `accounts/static/css/site.css`.
 - The site uses Cairo time (`Africa/Cairo`).
+- Settings come from environment variables. The full list is in [docs/technical/configuration.md](docs/technical/configuration.md).
+- Management commands: `load_exercises`, `expire_payments`, `send_winback_emails`, `seed_demo`.
+- Only `memberships/payments.py` may change `Payment.status`.
 
 ## Team
 
-- Adam Elmasry
-- Belal
-- Hanin
-- Zeyad
-- Ahmed Ramadan
+- Adam Elmasry (AdamMasry): accounts, roles, setup, deployment, health
+- Belal (Belal20006): payments, promo codes, admin dashboard
+- Hanin (hanin2375): trainers, workout plans, progress, messaging, badges
+- Zeyad (gczeyad): memberships, check-in, emails
+- Ahmed Ramadan (Ahmedramadan55677): classes, booking, waitlist, calendar and streaks
 
 ## Credits
 
