@@ -251,6 +251,12 @@ def admin_context(today):
             "promos": PromoCode.objects.filter(
                 is_active=True, expiry_date__gte=today
             ).count(),
+            "waiting": Payment.objects.filter(
+                status=Payment.Status.PENDING,
+            ).filter(
+                Q(review_note__gt="")
+                | Q(screenshot__isnull=False)
+            ).count(),
         },
         "month_start": today.replace(day=1),
         "expiring": expiring_rows,

@@ -1,0 +1,97 @@
+<div class="mm-renew {% if payment.status == 'PAID' %}is-paid{% elif payment.status == 'FAILED' %}is-failed{% elif payment.status == 'PENDING' %}is-waiting{% endif %}">
+  {% if payment.status == "PAID" %}
+    <h2>Payment Confirmed</h2>
+    <div class="mm-price mm-num">{{ payment.amount|floatformat:"-2g" }}<small>EGP</small></div>
+  {% elif payment.status == "FAILED" %}
+    {% if payment.payment_method == "ONLINE" %}
+      <h2>Card Payment Not Accepted</h2>
+      <p class="pay-note">The card payment did not go through. No membership started, and your promo code can be used again.</p>
+    {% else %}
+      <h2>Payment Not Accepted</h2>
+      <p class="pay-note">No membership started, and your promo code can be used again.</p>
+    {% endif %}
+  {% elif payment.review_note %}
+    <h2>Payment received. The gym is checking your membership.</h2>
+  {% elif payment.payment_method == "ONLINE" %}
+    <h2>Waiting for Paymob</h2>
+    <p class="pay-note">We are waiting for confirmation from Paymob.</p>
+  {% elif payment.screenshot_at %}
+    <h2>Waiting for Approval</h2>
+    <p class="pay-note">The gym has your screenshot. Your membership starts when an admin approves it.</p>
+  {% else %}
+    {% if payment.payment_method == "INSTAPAY" %}
+      <h2>Pay with Instapay</h2>
+    {% elif payment.payment_method == "EWALLET" %}
+      <h2>Pay with E-Wallet</h2>
+    {% else %}
+      <h2>Payment Pending</h2>
+    {% endif %}
+  {% endif %}
+
+  <svg class="pay-line" viewBox="0 0 400 48" preserveAspectRatio="none" aria-hidden="true">
+    {% if payment.status == "PAID" %}
+      <path d="M0 24h150l12-16 16 32 14-38 14 38 12-16h182"/>
+    {% else %}
+      <path d="M0 24h400"/>
+    {% endif %}
+  </svg>
+
+  <div class="mm-price mm-num">{{ payment.amount|floatformat:"-2g" }}<small>EGP</small></div>
+  <dl class="pay-sum">
+    <div><dt>Amount</dt><dd>{{ payment.amount|floatformat:"-2g" }} EGP</dd></div>
+    <div><dt>Method</dt><dd>{{ payment.get_payment_method_display }}</dd></div>
+  </dl>
+
+  {% if payment.status == "PENDING" and not payment.screenshot_at and not payment.review_note and payment.payment_method != "ONLINE" %}
+    <div class="pay-copy">
+      <div>
+        <small>Gym number</small>
+        {% if payment.payment_method == "INSTAPAY" %}
+          <span class="pay-num">{{ instapay_number }}</span>
+        {% else %}
+          <span class="pay-num">{{ ewallet_number }}</span>
+        {% endif %}
+      </div>
+      <button type="button" class="btn btn-quiet pay-copy-button" data-copy=".pay-copy">Copy</button>
+    </div>
+    <form method="post" action="{% url 'payment_upload' payment.pk %}" enctype="multipart/form-data" class="pay-upload">
+      {% csrf_token %}
+      <label class="pay-drop">
+        {{ screenshot_form.image }}
+        <span><b>Upload screenshot</b><small>JPG or PNG, maximum 2 MB</small></span>
+      </label>
+      {% if screenshot_error %}<div class="form-alert">{{ screenshot_error }}</div>{% endif %}
+      <button type="submit" class="btn btn-primary w-100">Send for Approval</button>
+    </form>
+  {% endif %}
+
+  {% if payment.status == "PENDING" %}
+    <div class="pay-acts">
+      {% if payment.payment_method == "ONLINE" %}
+        <a class="btn btn-quiet" href="{% url 'my_membership' %}?payment={{ payment.pk }}">Refresh</a>
+      {% endif %}
+      <form method="post" action="{% url 'payment_cancel' payment.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-quiet">Cancel Payment</button>
+      </form>
+    </div>
+  {% elif payment.status == "PAID" %}
+    <a class="btn btn-primary w-100" href="{% url 'invoice_detail' payment.pk %}">View Invoice</a>
+  {% elif payment.status == "FAILED" %}
+    {% if membership %}
+      <a class="btn btn-primary w-100" href="{% url 'renew_membership' %}">Try Again</a>
+    {% else %}
+      <a class="btn btn-primary w-100" href="{% url 'subscribe' %}">Try Again</a>
+    {% endif %}
+  {% endif %}
+</div>
+<script>
+  (function () {
+    var button = document.currentScript.parentElement.querySelector(".pay-copy-button");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      var number = button.parentElement.querySelector(".pay-num");
+      if (number) navigator.clipboard.writeText(number.textContent.trim());
+    });
+  })();
+</script>

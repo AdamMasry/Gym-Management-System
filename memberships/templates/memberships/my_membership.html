@@ -7,6 +7,9 @@
   {% if error %}
     <div class="form-alert" role="alert">{{ error }}</div>
   {% endif %}
+  {% if transfer_failed %}
+    <div class="form-alert" role="alert">Your last transfer was not accepted. No membership started.</div>
+  {% endif %}
 
   {% if membership %}
   <div class="mm mm-a">
@@ -45,23 +48,18 @@
     </div>
 
     <div class="mm-panel">
+      {% if payment %}
+        {% include "memberships/pay_state.html" %}
+      {% else %}
       <form method="post" action="{% url 'renew_membership' %}" class="mm-renew">
         {% csrf_token %}
         <h2>Renew {{ membership.plan.name }}</h2>
         <div class="mm-price mm-num">
           {{ membership.plan.price|floatformat:"-2g" }}<small>EGP &middot; adds {{ membership.plan.duration_days }} days</small>
         </div>
-        {% for field in payment_form %}
-          <div>
-            {{ field.label_tag }}
-            {{ field }}
-            {% for error in field.errors %}
-              <div class="form-alert">{{ error }}</div>
-            {% endfor %}
-          </div>
-        {% endfor %}
-        <button type="submit" class="btn btn-primary w-100">Renew and Pay</button>
+        {% include "memberships/pay_area.html" with verb="Renew" form=payment_form %}
       </form>
+      {% endif %}
       <div class="mm-links">
         {% if membership.status == "EXPIRED" %}
           <a href="{% url 'subscribe' %}">Choose Another Plan</a>
@@ -74,8 +72,17 @@
   </div>
 
   {% else %}
-    <p class="empty-state">You do not have a membership yet.</p>
-    <p><a class="btn btn-primary" href="{% url 'subscribe' %}">Subscribe to a Plan</a></p>
-    <p><a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment History</a></p>
+    <div class="mm mm-a">
+      {% include "memberships/pay_card.html" %}
+      <div class="mm-panel">
+        {% if payment %}
+          {% include "memberships/pay_state.html" %}
+        {% else %}
+          <p class="empty-state">You do not have a membership yet.</p>
+          <p><a class="btn btn-primary" href="{% url 'subscribe' %}">Subscribe to a Plan</a></p>
+          <p><a class="btn btn-quiet" href="{% url 'payment_history' %}">Payment History</a></p>
+        {% endif %}
+      </div>
+    </div>
   {% endif %}
 {% endblock %}

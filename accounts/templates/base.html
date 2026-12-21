@@ -33,6 +33,7 @@
       {% if user.role == "ADMIN" %}
       <a href="{% url 'admin_panel' %}"{% if current == "admin_panel" %} class="is-current" aria-current="page"{% endif %}>Admin</a>
       <a href="{% url 'membership_list' %}"{% if current == "membership_list" %} class="is-current" aria-current="page"{% endif %}>Memberships</a>
+      <a href="{% url 'pending_payments' %}"{% if current == "pending_payments" %} class="is-current" aria-current="page"{% endif %}>Payments</a>
       <a href="{% url 'plan_list' %}"{% if current == "plan_list" %} class="is-current" aria-current="page"{% endif %}>Plans</a>
       <a href="{% url 'promo_code_list' %}"{% if current == "promo_code_list" %} class="is-current" aria-current="page"{% endif %}>Promo Codes</a>
       <a href="{% url 'check_in' %}"{% if current == "check_in" %} class="is-current" aria-current="page"{% endif %}>Check In</a>
@@ -75,6 +76,7 @@
       {% if user.role == "ADMIN" %}
       <a class="btn btn-quiet menu-dup" href="{% url 'admin_panel' %}">Admin</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'membership_list' %}">Memberships</a>
+      <a class="btn btn-quiet menu-dup" href="{% url 'pending_payments' %}">Payments</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'promo_code_list' %}">Promo Codes</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'check_in' %}">Check In</a>
       <a class="btn btn-quiet menu-dup" href="{% url 'exercise_list' %}">Exercises</a>
