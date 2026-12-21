@@ -200,15 +200,32 @@ class Membership(models.Model):
             start_date=today,
             end_date=self.frozen_until - timedelta(days=1),
         )
+        transaction.on_commit(lambda: email_membership_change(self.pk, "FROZEN"))
 
     def __str__(self):
         return f"{self.member} - {self.plan.name} ({self.status_label})"
+
+
+def email_membership_change(membership_pk, change):
+    from notifications import emails
+
+    membership = (
+        Membership.objects.select_related("member", "plan")
+        .filter(pk=membership_pk)
+        .first()
+    )
+    if membership:
+        emails.send_membership_change(membership, change)
 
 
 class PromoCode(models.Model):
     class DiscountType(models.TextChoices):
         PERCENTAGE = "PERCENTAGE", "Percentage"
         FIXED = "FIXED", "Fixed Amount"
+
+    class Source(models.TextChoices):
+        ADMIN = "ADMIN", "Made by an admin"
+        WINBACK = "WINBACK", "Win-back email"
 
     code = models.CharField(max_length=40, unique=True)
 
@@ -233,6 +250,22 @@ class PromoCode(models.Model):
 
     is_active = models.BooleanField(default=True)
 
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="promo_codes",
+        limit_choices_to={"role": User.Role.MEMBER},
+        help_text="Leave empty so every member can use the code.",
+    )
+
+    source = models.CharField(
+        max_length=10,
+        choices=Source.choices,
+        default=Source.ADMIN,
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -256,6 +289,11 @@ class PromoCode(models.Model):
                 "max_uses": "Maximum uses cannot be lower than current usage."
             })
 
+        if self.member_id and self.member.role != User.Role.MEMBER:
+            raise ValidationError({
+                "member": "A promo code can only be limited to a member."
+            })
+
     @property
     def is_expired(self):
         return timezone.localdate() > self.expiry_date
@@ -264,7 +302,16 @@ class PromoCode(models.Model):
     def is_fully_used(self):
         return self.used_count >= self.max_uses
 
-    def calculate_discount(self, price):
+    def is_for(self, member):
+        """True when this member may use the code."""
+        if not self.member_id:
+            return True
+        return member is not None and member.pk == self.member_id
+
+    def calculate_discount(self, price, member=None):
+        if not self.is_for(member):
+            raise ValidationError("This code is for another member.")
+
         if not self.is_active:
             raise ValidationError("This promo code is inactive.")
 

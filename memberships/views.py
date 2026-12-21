@@ -28,6 +28,7 @@ from .forms import (
     SubscribeForm,
     PaymentMethodForm,
     PromoCodeForm,
+    RenewForm,
     ScreenshotForm,
 )
 from .models import CheckIn, Membership, MembershipPlan, Payment, PromoCode, TransferScreenshot
@@ -110,11 +111,23 @@ def plan_delete(request, pk):
 
 @admin_required
 def promo_code_list(request):
-    promo_codes = PromoCode.objects.all()
+    all_codes = PromoCode.objects.select_related("member")
+    who = request.GET.get("who", "")
+    promo_codes = all_codes
+    if who == "everyone":
+        promo_codes = all_codes.filter(member__isnull=True)
+    elif who == "member":
+        promo_codes = all_codes.filter(member__isnull=False)
     return render(
         request,
         "memberships/promo_code_list.html",
-        {"promo_codes": promo_codes},
+        {
+            "promo_codes": promo_codes,
+            "who": who,
+            "count_all": all_codes.count(),
+            "count_everyone": all_codes.filter(member__isnull=True).count(),
+            "count_member": all_codes.filter(member__isnull=False).count(),
+        },
     )
 
 
@@ -152,6 +165,27 @@ def promo_code_edit(request, pk):
         "memberships/promo_code_form.html",
         {"form": form, "is_new": False, "promo_code": promo_code},
     )
+
+
+def promo_preview(code, plan, member):
+    """What the renew panel shows for a typed code: (preview, error)."""
+    code = (code or "").strip().upper()
+    if not code:
+        return None, ""
+    promo = PromoCode.objects.filter(code=code).first()
+    if promo is None:
+        return None, "This promo code does not exist."
+    try:
+        discount = promo.calculate_discount(plan.price, member)
+    except ValidationError as error:
+        return None, error.messages[0]
+    return {
+        "code": promo.code,
+        "promo": promo,
+        "discount": discount,
+        "total": plan.price - discount,
+        "only_you": promo.member_id is not None,
+    }, ""
 
 
 def membership_days(membership):
@@ -214,7 +248,11 @@ def my_membership(request):
         .first()
     )
 
-    payment_form = PaymentMethodForm(methods=payments.member_methods())
+    payment_form = RenewForm(
+        methods=payments.member_methods(),
+        member=request.user,
+        plan=membership.plan if membership else None,
+    )
     payment = None
     payment_id = request.GET.get("payment", "")
     if payment_id.isdecimal():
@@ -240,6 +278,13 @@ def my_membership(request):
 
     if membership:
         context.update(membership_days(membership))
+        typed = request.GET.get("promo_code", "")
+        preview, promo_error = promo_preview(typed, membership.plan, request.user)
+        context.update({
+            "promo_preview": preview,
+            "promo_error": promo_error,
+            "promo_typed": typed.strip().upper(),
+        })
 
     failed_transfer = (
         Payment.objects
@@ -271,6 +316,7 @@ def subscribe(request):
         form = SubscribeForm(
             request.POST,
             methods=payments.member_methods(),
+            member=request.user,
         )
         close_open_payments_or_message(request.user, form)
 
@@ -310,25 +356,49 @@ def subscribe(request):
                     )
 
                 else:
+                    # A 100% promo code makes the payment Paid at once,
+                    # so there is nothing to pay on Paymob.
+                    if payment.status == Payment.Status.PAID:
+                        return redirect("my_membership")
                     if payment.payment_method == Payment.PaymentMethod.ONLINE:
                         checkout = create_checkout(request, payment, form)
                         if checkout:
                             return redirect(checkout)
-                        if form.is_valid():
-                            return render(
-                                request,
-                                "memberships/subscribe.html",
-                                {"form": form},
-                            )
+                        return render(
+                            request,
+                            "memberships/subscribe.html",
+                            {"form": form},
+                        )
                     return redirect("my_membership")
 
     else:
-        form = SubscribeForm(methods=payments.member_methods())
+        form = SubscribeForm(
+            methods=payments.member_methods(),
+            member=request.user,
+            initial={"promo_code": request.GET.get("code", "").strip().upper()},
+        )
 
     return render(
         request,
         "memberships/subscribe.html",
         {"form": form},
+    )
+
+
+def renew_page(request, membership, form, error=None):
+    """Shows My Membership again with the renew form and its errors."""
+    promo_errors = form.errors.get("promo_code") if form.is_bound else None
+    return render(
+        request,
+        "memberships/my_membership.html",
+        {
+            "membership": membership,
+            "payment_form": form,
+            "error": error,
+            "promo_error": promo_errors[0] if promo_errors else "",
+            "promo_typed": (form.data.get("promo_code", "") if form.is_bound else "").strip().upper(),
+            **membership_days(membership),
+        },
     )
 
 
@@ -341,42 +411,27 @@ def renew_membership(request):
         member=request.user,
     )
 
-    form = PaymentMethodForm(
+    form = RenewForm(
         request.POST,
         methods=payments.member_methods(),
+        member=request.user,
+        plan=membership.plan,
     )
     close_open_payments_or_message(request.user, form)
 
     if not form.is_valid() or form.non_field_errors():
-        return render(
-            request,
-            "memberships/my_membership.html",
-            {
-                "membership": membership,
-                "payment_form": form,
-                "error": form.non_field_errors()[0] if form.non_field_errors() else None,
-                **membership_days(membership),
-            },
-        )
+        error = form.non_field_errors()[0] if form.non_field_errors() else None
+        return renew_page(request, membership, form, error)
 
     payment_method = form.cleaned_data["payment_method"]
     if (
         payment_method == Payment.PaymentMethod.ONLINE
         and not request.user.phone
     ):
-        form.add_error(
-            None,
+        form.add_error(None, "Add your phone number in your profile first.")
+        return renew_page(
+            request, membership, form,
             "Add your phone number in your profile first.",
-        )
-        return render(
-            request,
-            "memberships/my_membership.html",
-            {
-                "membership": membership,
-                "payment_form": form,
-                "error": "Add your phone number in your profile first.",
-                **membership_days(membership),
-            },
         )
 
     try:
@@ -386,49 +441,35 @@ def renew_membership(request):
                 membership.plan,
                 payment_method,
                 renewing=True,
+                promo_code=form.cleaned_data["promo_code"],
             )
 
+    except payments.PromoCodeError as error:
+        form.add_error("promo_code", error.messages[0])
+        return renew_page(request, membership, form)
+
     except ValidationError as error:
-        return render(
-            request,
-            "memberships/my_membership.html",
-            {
-                "membership": membership,
-                "payment_form": form,
-                "error": error.messages[0],
-                **membership_days(membership),
-            },
-        )
+        return renew_page(request, membership, form, error.messages[0])
 
     except Exception:
-        return render(
-            request,
-            "memberships/my_membership.html",
-            {
-                "membership": membership,
-                "payment_form": form,
-                "error": "The payment could not be recorded. Please try again.",
-                **membership_days(membership),
-            },
+        return renew_page(
+            request, membership, form,
+            "The payment could not be recorded. Please try again.",
         )
 
+    # A 100% promo code makes the payment Paid at once,
+    # so there is nothing to pay on Paymob.
+    if payment.status == Payment.Status.PAID:
+        return redirect("my_membership")
     if payment.payment_method == Payment.PaymentMethod.ONLINE:
         checkout = create_checkout(request, payment, form)
         if checkout:
             return redirect(checkout)
-        return render(
-            request,
-            "memberships/my_membership.html",
-            {
-                "membership": membership,
-                "payment_form": form,
-                "error": (
-                    form.non_field_errors()[0]
-                    if form.non_field_errors()
-                    else "Online payment is not available right now."
-                ),
-                **membership_days(membership),
-            },
+        return renew_page(
+            request, membership, form,
+            form.non_field_errors()[0]
+            if form.non_field_errors()
+            else "Online payment is not available right now.",
         )
     return redirect("my_membership")
 
@@ -522,7 +563,7 @@ def payment_upload(request, pk):
                             .first()
                         ),
                         "payment": locked,
-                        "payment_form": PaymentMethodForm(
+                        "payment_form": RenewForm(
                             methods=payments.member_methods()
                         ),
                         "screenshot_form": form,
@@ -773,6 +814,7 @@ def record_payment(request):
                     form = form_class(
                         request.POST,
                         methods=payments.DESK_METHODS,
+                        member=member,
                     )
                 if form.is_valid():
                     try:
@@ -791,6 +833,7 @@ def record_payment(request):
                 else:
                     form = form_class(
                         methods=payments.DESK_METHODS,
+                        member=member,
                         initial={"plan": membership.plan_id} if membership else None,
                     )
 

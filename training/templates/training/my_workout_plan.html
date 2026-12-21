@@ -4,7 +4,7 @@
   <h1>My Workout Plan</h1>
   {% if plan %}
     <p class="page-sub">
-      {{ plan.title }} &middot; by {{ plan.trainer.get_full_name|default:plan.trainer.email|default:"your trainer" }}
+      {{ plan.title }} &middot; by {% if plan.trainer %}{{ plan.trainer.get_full_name|default:plan.trainer.email }}{% else %}your trainer{% endif %}
       &middot; updated {{ plan.updated_at|date:"M j, Y" }}
     </p>
     {% if plan.notes %}<p>{{ plan.notes|linebreaksbr }}</p>{% endif %}

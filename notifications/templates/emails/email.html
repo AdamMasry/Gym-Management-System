@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>{{ subject }}</title>
+<style>
+body{margin:0;padding:0;background:#0b0c0e;}
+a{color:#e8643a;}
+@media (max-width:620px){ .wrap{width:100% !important;} .px{padding-left:20px !important;padding-right:20px !important;} }
+</style>
+</head>
+<body style="margin:0;padding:0;background-color:#0b0c0e;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ preheader }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b0c0e" style="background-color:#0b0c0e;">
+<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" class="wrap" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<tr><td style="padding:0 8px 20px;font-family:Outfit,'Segoe UI',Arial,sans-serif;font-size:20px;font-weight:600;color:#eef0ec;"><span style="color:#e8643a;">N</span>abd</td></tr>
+<tr><td bgcolor="#191c1f" style="background-color:#191c1f;border:1px solid #2c3136;border-radius:16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td class="px" style="padding:32px 32px 8px;">
+<h1 style="margin:0 0 12px;font-family:Outfit,'Segoe UI',Arial,sans-serif;font-size:26px;line-height:32px;font-weight:500;color:#eef0ec;">{{ title }}</h1>
+{% if intro %}<p style="margin:0 0 24px;font-size:15px;line-height:24px;color:#c3c8cd;">{{ intro }}</p>{% endif %}
+{% for paragraph in paragraphs %}<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#c3c8cd;">{{ paragraph|linebreaksbr }}</p>{% endfor %}
+</td></tr>
+{% if pass %}
+<tr><td class="px" style="padding:0 32px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1d2125" style="background-color:#1d2125;border:1px solid #33393f;border-radius:16px;"><tr><td style="padding:24px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="font-family:Outfit,'Segoe UI',Arial,sans-serif;font-size:18px;font-weight:500;color:#eef0ec;"><span style="color:#e8643a;">N</span>abd</td>
+<td align="right" style="font-size:13px;color:{{ pass.status_color }};font-weight:500;">&#9679; {{ pass.status }}</td></tr></table>
+<img src="{{ pulse_url }}" width="470" height="32" alt="" style="display:block;width:100%;max-width:470px;height:32px;margin:16px 0;border:0;">
+<div style="font-family:Outfit,'Segoe UI',Arial,sans-serif;font-size:28px;line-height:32px;font-weight:500;color:#eef0ec;">{{ pass.plan }}</div>
+<div style="font-size:14px;color:#a3aab1;padding-top:4px;">{{ pass.line2 }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;"><tr>
+<td style="font-size:12px;color:#8c939a;">Member<br><span style="font-size:14px;color:#eef0ec;font-weight:500;">{{ pass.member }}</span></td>
+<td align="right" style="font-size:12px;color:#8c939a;">Valid<br><span style="font-size:14px;color:#eef0ec;font-weight:500;">{{ pass.valid }}</span></td>
+</tr></table></td></tr></table></td></tr>
+{% endif %}
+{% if facts %}
+<tr><td class="px" style="padding:0 32px 16px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{% for label, value in facts %}<tr><td style="padding:10px 0;border-top:1px solid #2c3136;color:#a3aab1;font-size:14px;">{{ label }}</td><td align="right" style="padding:10px 0;border-top:1px solid #2c3136;color:#eef0ec;font-size:14px;font-weight:500;{% if label == 'Your code' %}font-family:Consolas,'Courier New',monospace;font-size:16px;color:#e8643a;{% endif %}">{{ value }}</td></tr>{% endfor %}
+</table></td></tr>
+{% endif %}
+{% if attachment_name %}
+<tr><td class="px" style="padding:0 32px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #2c3136;border-radius:8px;"><tr><td style="padding:12px 16px;font-size:14px;color:#eef0ec;"><span style="color:#e8643a;">PDF</span>&nbsp;&nbsp;{{ attachment_name }}<br><span style="color:#a3aab1;font-size:13px;">Attached to this email</span></td></tr></table></td></tr>
+{% endif %}
+{% if after %}<tr><td class="px" style="padding:0 32px 16px;font-size:15px;line-height:24px;color:#c3c8cd;">{{ after }}</td></tr>{% endif %}
+{% if button_url %}
+<tr><td class="px" style="padding:8px 32px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="#e8643a" style="border-radius:8px;"><a href="{{ button_url }}" style="display:inline-block;padding:14px 24px;font-size:15px;font-weight:600;color:#17110e;text-decoration:none;border-radius:8px;">{{ button_label }}</a></td>
+</tr></table></td></tr>
+{% endif %}
+</table></td></tr>
+<tr><td style="padding:20px 8px 0;font-size:12px;line-height:18px;color:#7d848b;">Nabd Gym &middot; Open every day, 6:00 AM to 12:00 AM<br>You get this email because you are a Nabd member. <a href="{{ settings_url }}" style="color:#a3aab1;">Your profile</a></td></tr>
+</table>
+</td></tr></table>
+</body></html>

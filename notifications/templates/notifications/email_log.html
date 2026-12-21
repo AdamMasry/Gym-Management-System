@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Send Log{% endblock %}
+{% block content %}
+  <div class="em-head">
+    <div>
+      <p class="dash-eyebrow">Emails</p>
+      <h1>Send Log</h1>
+      <p class="page-sub mb-0">Every email Nabd sends, newest first</p>
+    </div>
+    <a class="btn btn-quiet" href="{% url 'winback_list' %}">Win-back Emails</a>
+  </div>
+
+  <nav class="seg-filter" aria-label="Filter emails">
+    <a href="{% url 'email_log' %}"{% if not kind %} class="is-on" aria-current="page"{% endif %}>All</a>
+    {% for value, label in kinds %}
+      <a href="?type={{ value }}"{% if kind == value %} class="is-on" aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <a href="?type=FAILED"{% if kind == "FAILED" %} class="is-on" aria-current="page"{% endif %}>Failed {{ failed_count }}</a>
+  </nav>
+
+  {% if page.object_list %}
+    <div class="table-panel">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Sent</th><th>To</th><th>Type</th><th>Subject</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for log in page.object_list %}
+            <tr>
+              <td class="text-nowrap">{{ log.sent_at|date:"M j" }} <span class="mm-muted">{{ log.sent_at|date:"H:i" }}</span></td>
+              <td>{{ log.member.get_full_name|default:log.to_email }}</td>
+              <td>{{ log.get_kind_display }}</td>
+              <td>{{ log.subject }}{% if log.attachment %}<small class="d-block mm-muted">{{ log.attachment }}</small>{% endif %}</td>
+              <td>
+                {% if log.status == "SENT" %}<span class="status status-active">Sent</span>
+                {% else %}<span class="status status-expired">Failed</span><small class="d-block mm-muted">{{ log.error }}</small>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page.has_other_pages %}
+      <div class="ex-pager">
+        {% if page.has_previous %}<a class="btn btn-quiet btn-sm" href="?type={{ kind }}&page={{ page.previous_page_number }}">Newer</a>{% else %}<span></span>{% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-quiet btn-sm" href="?type={{ kind }}&page={{ page.next_page_number }}">Older</a>{% else %}<span></span>{% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="empty-state">No emails here yet.</p>
+  {% endif %}
+{% endblock %}

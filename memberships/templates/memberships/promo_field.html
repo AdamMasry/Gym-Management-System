@@ -1,0 +1,41 @@
+<div class="promo-field">
+  {% if promo_preview %}
+    <span class="promo-label">Promo code</span>
+    <div class="promo-chip">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="promo-ok"><path d="M20 6 9 17l-5-5"/></svg>
+      <span><b class="promo-code">{{ promo_preview.code }}</b> &middot; {% if promo_preview.promo.discount_type == "PERCENTAGE" %}{{ promo_preview.promo.discount_value|floatformat:"-2" }}% off{% else %}{{ promo_preview.discount|floatformat:"-2g" }} EGP off{% endif %}{% if promo_preview.only_you %}, only for you{% endif %}</span>
+      <a href="{% url 'my_membership' %}" class="promo-remove" aria-label="Remove promo code">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </a>
+    </div>
+    <input type="hidden" name="promo_code" value="{{ promo_preview.code }}">
+    <dl class="pay-sum">
+      <div><dt>{{ membership.plan.name }}</dt><dd>{{ membership.plan.price|floatformat:"-2g" }} EGP</dd></div>
+      <div><dt>{{ promo_preview.code }}</dt><dd class="promo-minus">&minus;{{ promo_preview.discount|floatformat:"-2g" }} EGP</dd></div>
+      <div class="pay-sum-total"><dt>Total</dt><dd>{{ promo_preview.total|floatformat:"-2g" }} EGP</dd></div>
+    </dl>
+  {% else %}
+    <label class="promo-label" for="id_promo_code">Promo code</label>
+    <div class="promo-row">
+      <input type="text" name="promo_code" id="id_promo_code" maxlength="40" autocomplete="off"
+        class="form-control{% if promo_error %} is-bad{% endif %}" placeholder="Enter promo code" value="{{ promo_typed }}">
+      <button type="button" class="btn btn-quiet promo-apply">Apply</button>
+    </div>
+    {% if promo_error %}<div class="field-error">{{ promo_error }}</div>{% endif %}
+  {% endif %}
+</div>
+<script>
+  (function () {
+    var button = document.currentScript.previousElementSibling.querySelector(".promo-apply");
+    if (!button) return;
+    var input = document.getElementById("id_promo_code");
+    function apply() {
+      var code = input.value.trim();
+      if (code) window.location.search = "?promo_code=" + encodeURIComponent(code);
+    }
+    button.addEventListener("click", apply);
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { event.preventDefault(); apply(); }
+    });
+  })();
+</script>
