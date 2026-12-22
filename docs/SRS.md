@@ -1,18 +1,14 @@
 # Software Requirements Specification: Nabd
 
-Version 1.0, 2026-12-22. Team: Adam Elmasry, Belal, Hanin, Zeyad, Ahmed Ramadan.
+Team: Adam Elmasry, Belal, Hanin, Zeyad, Ahmed Ramadan.
 
 ## 1. Introduction
 
-### 1.1 Purpose
-
-This document says what the Nabd gym management system must do, who uses it and which limits it works under. It is the reference for the code, the tests and the project discussion.
-
-### 1.2 Scope
+### 1.1 Scope
 
 Nabd is a web application that runs the daily work of one gym: accounts, memberships, payments, classes, training plans, progress tracking, check-in and emails. It does not run a shop, handle payroll or control door hardware.
 
-### 1.3 Definitions
+### 1.2 Definitions
 
 | Term | Meaning |
 |---|---|
@@ -27,10 +23,10 @@ Nabd is a web application that runs the daily work of one gym: accounts, members
 | Win-back email | An email sent to members who stopped coming |
 | Streak | Number of gym days in a row under the streak rules in FR-35 |
 
-### 1.4 References
+### 1.3 References
 
-- [README](../README.md), [Architecture](technical/architecture.md), [Configuration](technical/configuration.md), [Deployment and CI](technical/deployment-and-ci.md)
-- [Diagrams](diagrams/README.md), [Testing](testing.md), [Milestones](milestones.md)
+- [README](../README.md), [Architecture](technical/architecture.md), [Configuration](technical/configuration.md)
+- [Diagrams](diagrams/README.md)
 - GitHub issues: https://github.com/AdamMasry/Gym-Management-System/issues
 
 ## 2. Overall description
@@ -200,7 +196,3 @@ Transfer screenshots are stored in the database. Profile and exercise photos are
 | NFR-09 | Usability | Pages work on phones. Light and dark themes. |
 | NFR-10 | Performance | Static files are served by WhiteNoise. Pages are server-rendered. |
 | NFR-11 | Process | `main` needs a green `test` check and one approval from someone who is not the author. |
-
-## 7. Out of scope
-
-Door hardware, payroll, a real payment account (Paymob is test only), native mobile apps, and the planned items FR-60 to FR-62.
