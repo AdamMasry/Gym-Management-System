@@ -227,7 +227,7 @@ The deployed site does not use this file. Its settings live in the host's enviro
 python manage.py test --noinput
 ```
 
-There are 538 tests. PostgreSQL must be running. The tests use a temporary database, so your own data is not touched. More in [docs/testing.md](docs/testing.md).
+There are 538 tests. PostgreSQL must be running. The tests use a temporary database, so your own data is not touched.
 
 GitHub Actions runs three commands on each push and pull request:
 
@@ -245,9 +245,6 @@ python manage.py test
 | [Diagrams](docs/diagrams/README.md) | Use case, class, sequence, state and architecture diagrams (draw.io and Mermaid) |
 | [Architecture](docs/technical/architecture.md) | Apps, request flow and design decisions |
 | [Configuration](docs/technical/configuration.md) | Every environment variable |
-| [Deployment and CI](docs/technical/deployment-and-ci.md) | Railway, Docker, GitHub Actions |
-| [Testing](docs/testing.md) | Test approach and coverage |
-| [Milestones](docs/milestones.md) | Delivery stages and their issues |
 | [Scrum notes](docs/scrum-notes/README.md) | One progress note per merged issue |
 
 The backlog is on GitHub: [issues](https://github.com/AdamMasry/Gym-Management-System/issues).

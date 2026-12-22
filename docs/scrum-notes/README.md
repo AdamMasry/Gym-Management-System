@@ -1,6 +1,5 @@
 # Scrum notes
 
-One progress note per merged issue, written the day the work was merged. Each note says who built it, who merged it, the PR, the commits and what was built. The sprints match the [milestones](../milestones.md).
 
 How the team worked: issues live on the GitHub Project board (Backlog, In progress, In review, Done). Each person works on a feature branch named after the issue, opens a pull request, and someone else approves it before Adam or another reviewer merges. The `test` check must be green first.
 
